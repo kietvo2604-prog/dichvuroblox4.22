@@ -8,8 +8,6 @@ interface Product {
   numericPrice?: number;
   stock: number;
   description: string;
-  category: string;
-  imageUrl?: string;
   product_type?: string;
 }
 
@@ -34,7 +32,7 @@ const ProductSection = ({ title, products, imageUrl }: ProductSectionProps) => {
         <h2 className="font-display text-lg font-bold text-primary-foreground tracking-wide">{title}</h2>
       </div>
       {products.length > 0 ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {products.map((product, i) => (
             <ProductCard key={product.id || i} {...product} />
           ))}

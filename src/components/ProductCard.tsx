@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ShoppingCart, Eye, Loader2, CheckCircle2, Package, AlertTriangle } from "lucide-react";
+import { ShoppingCart, Eye, Loader2, AlertTriangle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -22,12 +22,10 @@ interface ProductCardProps {
   numericPrice?: number;
   stock: number;
   description: string;
-  category: string;
-  imageUrl?: string;
   product_type?: string;
 }
 
-const ProductCard = ({ id, name, price, numericPrice, stock, description, category, imageUrl, product_type }: ProductCardProps) => {
+const ProductCard = ({ id, name, price, numericPrice, stock, description, product_type }: ProductCardProps) => {
   const { user } = useAuth();
   const { toast } = useToast();
   const [buying, setBuying] = useState(false);
@@ -43,8 +41,8 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, catego
   const tags = description
     .split("\n")
     .map((l) => l.trim())
-    .filter(Boolean)
-    .slice(0, 3);
+    .filter((line) => Boolean(line) && !/^https?:\/\//i.test(line))
+    .slice(0, 1);
 
   // ✅ XỬ LÝ LỖI SỐ DƯ KHÔNG ĐỦ - DIALOG GIỮA MÀN HÌNH
   const handleInsufficientBalance = (errorMsg: string) => {
@@ -121,44 +119,26 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, catego
 
   return (
     <>
-      <div className={`group relative flex flex-col bg-card border rounded-xl overflow-hidden transition-all duration-200 hover:shadow-md ${isBoost ? "border-accent/50" : "border-border hover:border-primary/60"}`}>
-        <div className="relative h-32 w-full overflow-hidden bg-muted/50 sm:h-36">
-          {imageUrl ? (
-            <img src={imageUrl} alt={name} loading="lazy" className="w-full h-full object-contain p-3 group-hover:scale-105 transition-transform duration-500" />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-              <Package className="w-16 h-16 opacity-30" />
-            </div>
-          )}
-          <div className="absolute top-2 left-2">
-            <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold shadow-md ${isBoost ? "bg-accent text-accent-foreground" : stock > 0 ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>
-              {isBoost ? "Cày thuê" : stock > 0 ? `Còn ${stock}` : "Hết hàng"}
-            </span>
-          </div>
-          <div className="absolute top-2 right-2 w-7 h-7 rounded-full bg-background/90 backdrop-blur flex items-center justify-center text-sm shadow-md">
-            🇻🇳
-          </div>
-        </div>
-
-        <div className="flex flex-col flex-1 p-3 space-y-2.5">
-          <h3 className="font-bold text-foreground text-sm leading-snug line-clamp-2 min-h-[2.5rem] group-hover:text-primary transition-colors">
+      <div className={`group flex min-h-48 flex-col rounded-lg border bg-card p-4 transition-shadow hover:shadow-md ${isBoost ? "border-accent/50" : "border-border"}`}>
+        <div className="flex flex-col gap-2.5">
+          <h3 className="line-clamp-2 text-sm font-bold leading-relaxed text-foreground transition-colors group-hover:text-primary">
             {name}
           </h3>
-          <div className="flex flex-wrap gap-1.5 min-h-[22px]">
-            {tags.map((t, idx) => (
-              <span key={idx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 border border-primary/20 text-primary text-[11px] font-semibold leading-tight">
-                <CheckCircle2 className="w-3 h-3" />
-                <span className="truncate max-w-[140px]">{t}</span>
-              </span>
-            ))}
-          </div>
-          <div className="flex items-baseline justify-between pt-1 border-t border-border">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Giá bán</span>
-            <span className="text-lg font-extrabold text-yellow-500 leading-none">
-              {user ? price : "Đăng nhập"}
+          <div className="flex flex-wrap gap-1.5">
+            <span className={`inline-flex items-center rounded-sm px-2 py-1 text-xs font-bold text-accent-foreground ${isBoost ? "bg-accent" : stock > 0 ? "bg-accent" : "bg-destructive text-destructive-foreground"}`}>
+              {isBoost ? "Nhận đơn cày thuê" : `Kho hàng: ${stock.toLocaleString("vi-VN")}`}
             </span>
+            {!isBoost && stock <= 0 && (
+              <span className="inline-flex items-center rounded-sm bg-muted px-2 py-1 text-xs font-bold text-muted-foreground">Hết hàng</span>
+            )}
           </div>
-          <div className="grid grid-cols-2 gap-2 pt-1 mt-auto">
+          <p className="text-base font-extrabold leading-tight text-primary">{user ? price : "Đăng nhập"}</p>
+          {tags.length > 0 && (
+            <p className="line-clamp-1 text-xs leading-relaxed text-muted-foreground">» {tags[0]}</p>
+          )}
+        </div>
+
+        <div className="mt-auto grid grid-cols-2 gap-2 pt-2">
             {id ? (
               <Link to={`/san-pham/${id}`} className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-muted border border-border hover:bg-border transition-colors text-xs font-semibold text-foreground">
                 <Eye className="w-3.5 h-3.5" /> Chi tiết
@@ -175,7 +155,6 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, catego
               </Link>
             )}
           </div>
-        </div>
       </div>
 
       <PurchaseConfirmDialog
