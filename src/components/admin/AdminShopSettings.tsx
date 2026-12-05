@@ -12,13 +12,14 @@ const AdminShopSettings = () => {
   const [popupEnabled, setPopupEnabled] = useState(false);
   const [popupTitle, setPopupTitle] = useState("Thông báo");
   const [popupContent, setPopupContent] = useState("");
+  const [shopTheme, setShopTheme] = useState<"light" | "dark" | "system">("light");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     supabase.from("shop_settings").select("*").then(({ data }) => {
       const map: Record<string, string> = {};
-      (data || []).forEach((s: any) => { map[s.key] = s.value; });
+      (data || []).forEach((s) => { map[s.key] = s.value ?? ""; });
       setTitle(map["shop_title"] || "");
       setLogoUrl(map["shop_logo_url"] || "");
       if (map["shop_description"]) {
@@ -30,6 +31,7 @@ const AdminShopSettings = () => {
       setPopupEnabled(map["welcome_popup_enabled"] === "true");
       setPopupTitle(map["welcome_popup_title"] || "Thông báo");
       setPopupContent(map["welcome_popup_content"] || "");
+      setShopTheme(map["shop_theme"] === "dark" || map["shop_theme"] === "system" ? map["shop_theme"] : "light");
       setLoading(false);
     });
   }, []);
@@ -37,7 +39,7 @@ const AdminShopSettings = () => {
   const handleSave = async () => {
     setSaving(true);
     const now = new Date().toISOString();
-    await Promise.all([
+    const results = await Promise.all([
       supabase.from("shop_settings").upsert({ key: "shop_title", value: title, updated_at: now }, { onConflict: "key" }),
       supabase.from("shop_settings").upsert({ key: "shop_description", value: description, updated_at: now }, { onConflict: "key" }),
       supabase.from("shop_settings").upsert({ key: "shop_logo_url", value: logoUrl, updated_at: now }, { onConflict: "key" }),
@@ -45,7 +47,15 @@ const AdminShopSettings = () => {
       supabase.from("shop_settings").upsert({ key: "welcome_popup_title", value: popupTitle, updated_at: now }, { onConflict: "key" }),
       supabase.from("shop_settings").upsert({ key: "welcome_popup_content", value: popupContent, updated_at: now }, { onConflict: "key" }),
       supabase.from("shop_settings").upsert({ key: "welcome_popup_version", value: String(Date.now()), updated_at: now }, { onConflict: "key" }),
+      supabase.from("shop_settings").upsert({ key: "shop_theme", value: shopTheme, updated_at: now }, { onConflict: "key" }),
     ]);
+    const saveError = results.find(({ error }) => error)?.error;
+    if (saveError) {
+      setSaving(false);
+      toast({ title: "Không thể lưu cài đặt shop", description: saveError.message, variant: "destructive" });
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("shop-theme-change", { detail: shopTheme }));
     setSaving(false);
     toast({ title: "✅ Đã lưu cài đặt shop!" });
   };
@@ -71,6 +81,21 @@ const AdminShopSettings = () => {
       </h1>
 
       <div className="bg-card border border-border rounded-xl p-4 sm:p-6 space-y-4">
+        <section className="space-y-2">
+          <label htmlFor="shop-theme" className="text-sm font-medium text-foreground block">Giao diện sáng / tối</label>
+          <select
+            id="shop-theme"
+            value={shopTheme}
+            onChange={(event) => setShopTheme(event.target.value as "light" | "dark" | "system")}
+            className="w-full sm:max-w-sm bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground focus:outline-none focus:border-primary text-sm"
+          >
+            <option value="light">Sáng</option>
+            <option value="dark">Tối</option>
+            <option value="system">Theo thiết bị khách truy cập</option>
+          </select>
+          <p className="text-xs text-muted-foreground">Áp dụng cho toàn bộ shop và đồng bộ với lựa chọn đã lưu.</p>
+        </section>
+
         <div>
           <label className="text-sm font-medium text-foreground mb-1 flex items-center gap-1.5">
             <ImageIcon className="w-4 h-4" /> Logo Shop
