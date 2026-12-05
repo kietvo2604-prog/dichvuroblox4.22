@@ -1,19 +1,22 @@
-import { useState, useEffect, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
 import Header from "@/components/Header";
-import WelcomePanel from "@/components/WelcomePanel";
-import TopUpGuide from "@/components/TopUpGuide";
-import RecentPurchases from "@/components/RecentPurchases";
-import RecentTopups from "@/components/RecentTopups";
+import ProductSection from "@/components/ProductSection";
 import Footer from "@/components/Footer";
 import WelcomePopup from "@/components/WelcomePopup";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Package, ArrowRight, Flame } from "lucide-react";
+import { Loader2, Package } from "lucide-react";
 
 type Category = { id: string; name: string; slug: string; image_url: string | null; sort_order: number };
-type Product = { id: string; name: string; price: number; category: string; image_url: string | null };
-
-const formatVND = (n: number) => n.toLocaleString("vi-VN") + "đ";
+type Product = {
+  id: string;
+  name: string;
+  price: number;
+  stock: number;
+  description: string | null;
+  category: string;
+  image_url: string | null;
+  product_type?: string;
+};
 
 const Index = () => {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -22,28 +25,23 @@ const Index = () => {
 
   useEffect(() => {
     const fetchData = async () => {
-      const [prodRes, catRes] = await Promise.all([
-        supabase.from("products").select("id, name, price, category, image_url").eq("status", "active"),
-        supabase.from("categories").select("*").order("sort_order"),
+      const [productResult, categoryResult] = await Promise.all([
+        supabase.from("products").select("*").eq("status", "active").order("price"),
+        supabase.from("categories").select("id, name, slug, image_url, sort_order").order("sort_order"),
       ]);
-      setProducts((prodRes.data as Product[]) || []);
-      setCategories((catRes.data as Category[]) || []);
+      setProducts((productResult.data as Product[]) || []);
+      setCategories((categoryResult.data as Category[]) || []);
       setLoading(false);
     };
     fetchData();
   }, []);
 
-  // Build price range + representative image per category
-  const catStats = useMemo(() => {
-    const map: Record<string, { count: number; min: number; max: number; image: string | null }> = {};
-    products.forEach((p) => {
-      const s = (map[p.category] ||= { count: 0, min: p.price, max: p.price, image: p.image_url });
-      s.count += 1;
-      if (p.price < s.min) s.min = p.price;
-      if (p.price > s.max) s.max = p.price;
-      if (!s.image && p.image_url) s.image = p.image_url;
+  const productsByCategory = useMemo(() => {
+    const grouped: Record<string, Product[]> = {};
+    products.forEach((product) => {
+      (grouped[product.category] ||= []).push(product);
     });
-    return map;
+    return grouped;
   }, [products]);
 
   return (
@@ -51,78 +49,62 @@ const Index = () => {
       <WelcomePopup />
       <Header />
 
-      <main className="flex-1 container mx-auto px-4 py-6 space-y-8">
-        <WelcomePanel />
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6">
+        <section aria-label="Thông báo cửa hàng" className="rounded-lg border border-border bg-card px-5 py-4 shadow-sm">
+          <p className="text-sm font-bold uppercase leading-relaxed text-foreground sm:text-base">
+            Đọc <a href="/quy-dinh-nap-the" className="text-primary underline underline-offset-2">chính sách</a> trước khi mua hàng.
+            <br />
+            Hỗ trợ khách hàng: <a href="https://discord.gg/shopkietz" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">Discord ShopKietZ</a>
+          </p>
+        </section>
 
-        {/* Section header */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Flame className="w-5 h-5 text-primary" />
-            <h2 className="font-display text-xl sm:text-2xl font-extrabold text-foreground">Danh mục sản phẩm</h2>
-          </div>
-          <p className="text-sm text-muted-foreground">Chọn danh mục để xem sản phẩm</p>
-        </div>
+        <nav aria-label="Danh mục sản phẩm" className="flex flex-wrap gap-2">
+          {categories.map((category) => (
+            <a
+              key={category.id}
+              href={`#category-${category.slug}`}
+              className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary hover:text-primary sm:text-sm"
+            >
+              {category.image_url ? (
+                <img src={category.image_url} alt="" className="h-5 w-5 shrink-0 object-contain" />
+              ) : (
+                <Package className="h-4 w-4 shrink-0 text-primary" />
+              )}
+              <span>{category.name}</span>
+            </a>
+          ))}
+        </nav>
 
         {loading ? (
-          <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
+          <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
         ) : categories.length === 0 ? (
-          <div className="text-center py-16 text-muted-foreground">Chưa có danh mục nào.</div>
+          <p className="py-12 text-center text-muted-foreground">Chưa có danh mục nào.</p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {categories.map((cat) => {
-              const stats = catStats[cat.name];
-              const image = cat.image_url || stats?.image || null;
-              const priceLabel = stats && stats.count > 0
-                ? stats.min === stats.max
-                  ? formatVND(stats.min)
-                  : `${formatVND(stats.min)} ~ ${formatVND(stats.max)}`
-                : "Chưa có sản phẩm";
+          <div className="space-y-6">
+            {categories.map((category) => {
+              const categoryProducts = productsByCategory[category.name] || [];
               return (
-                <Link
-                  key={cat.id}
-                  to={`/danh-muc/${cat.slug}`}
-                  className="group relative flex flex-col bg-card border border-border rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-primary/60"
-                >
-                  <div className="relative aspect-square w-full overflow-hidden bg-gradient-to-br from-muted to-background flex items-center justify-center">
-                    {image ? (
-                      <img
-                        src={image}
-                        alt={cat.name}
-                        className="w-full h-full object-contain p-4 group-hover:scale-105 transition-transform duration-500"
-                      />
-                    ) : (
-                      <Package className="w-20 h-20 text-muted-foreground/40" />
-                    )}
-                    {stats && stats.count > 0 && (
-                      <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold shadow-md bg-primary text-primary-foreground">
-                        {stats.count} sản phẩm
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-col flex-1 p-3 space-y-2">
-                    <h3 className="font-bold text-foreground text-sm leading-snug line-clamp-2 min-h-[2.5rem] group-hover:text-primary transition-colors uppercase">
-                      {cat.name}
-                    </h3>
-                    <div className="flex items-baseline justify-between pt-1 border-t border-border">
-                      <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Giá</span>
-                      <span className="text-base font-extrabold text-yellow-500 leading-none">{priceLabel}</span>
-                    </div>
-                    <div className="flex items-center justify-center gap-1.5 mt-1 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold group-hover:bg-primary/90 transition-colors">
-                      Xem sản phẩm <ArrowRight className="w-3.5 h-3.5" />
-                    </div>
-                  </div>
-                </Link>
+                <section key={category.id} id={`category-${category.slug}`} className="scroll-mt-48">
+                  <ProductSection
+                    title={category.name}
+                    imageUrl={category.image_url || undefined}
+                    products={categoryProducts.map((product) => ({
+                      id: product.id,
+                      name: product.name,
+                      price: product.price.toLocaleString("vi-VN") + "đ",
+                      numericPrice: product.price,
+                      stock: product.stock,
+                      description: product.description || "",
+                      category: product.category,
+                      imageUrl: product.image_url || undefined,
+                      product_type: product.product_type,
+                    }))}
+                  />
+                </section>
               );
             })}
           </div>
         )}
-
-        <div className="grid md:grid-cols-2 gap-6">
-          <RecentPurchases />
-          <RecentTopups />
-        </div>
-
-        <TopUpGuide />
       </main>
 
       <Footer />
