@@ -177,23 +177,29 @@
 }
 
 .robux-theme {
-  --background: 0 0% 4%;
-  --foreground: 0 0% 96%;
-  --card: 0 0% 7%;
-  --card-foreground: 0 0% 96%;
-  --popover: 0 0% 7%;
-  --popover-foreground: 0 0% 96%;
-  --primary: 184 78% 49%;
-  --primary-foreground: 0 0% 4%;
-  --secondary: 0 0% 14%;
-  --secondary-foreground: 0 0% 96%;
-  --muted: 0 0% 10%;
-  --muted-foreground: 0 0% 96% / 0.66;
-  --accent: 184 78% 49%;
-  --accent-foreground: 0 0% 4%;
-  --border: 0 0% 96% / 0.26;
-  --input: 0 0% 96% / 0.36;
-  --ring: 184 78% 49%;
+  --background: 210 40% 98%;
+  --foreground: 215 28% 17%;
+  --card: 0 0% 100%;
+  --card-foreground: 215 28% 17%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 215 28% 17%;
+  --primary: 205 95% 45%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 30% 95%;
+  --secondary-foreground: 215 28% 17%;
+  --muted: 210 30% 96%;
+  --muted-foreground: 215 15% 42%;
+  --accent: 200 85% 94%;
+  --accent-foreground: 215 28% 17%;
+  --border: 210 25% 88%;
+  --input: 210 25% 88%;
+  --ring: 205 95% 45%;
+}
+
+@media (min-width: 1024px) {
+  .robux-theme main {
+    zoom: 0.8;
+  }
 }
 
 @layer utilities {
