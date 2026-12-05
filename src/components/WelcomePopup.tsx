@@ -37,9 +37,9 @@ const WelcomePopup = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={close}>
-      <div className="bg-card border border-border rounded-xl w-full max-w-lg shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+    <div className="welcome-popup-overlay fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={close}>
+      <div className="welcome-popup bg-card border border-border rounded-xl w-full max-w-lg shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="welcome-popup__header flex items-center justify-between px-5 py-4 border-b border-border">
           <h3 className="font-display text-lg font-bold text-foreground flex items-center gap-2">
             <Bell className="w-5 h-5 text-primary" /> {title}
           </h3>
