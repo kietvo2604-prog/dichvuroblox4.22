@@ -444,6 +444,15 @@
   }
 }
 
+@keyframes mascot-step {
+  0%, 100% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translateY(-4px) rotate(-0.6deg);
+  }
+}
+
 .walking-mascot {
   position: fixed;
   z-index: 30;
@@ -453,7 +462,7 @@
   aspect-ratio: 1376 / 768;
   pointer-events: none;
   user-select: none;
-  animation: mascot-traverse 30s linear infinite;
+  animation: mascot-traverse 9s linear infinite;
 }
 
 .walking-mascot__image {
@@ -461,6 +470,8 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+  transform-origin: 78% 84%;
+  animation: mascot-step 0.36s ease-in-out infinite;
 }
 
 .walking-mascot__message {
@@ -475,11 +486,12 @@
   line-height: 1;
   text-align: center;
   white-space: nowrap;
-  animation: mascot-message-direction 30s steps(1, end) infinite;
+  animation: mascot-message-direction 9s steps(1, end) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .walking-mascot,
+  .walking-mascot__image,
   .walking-mascot__message {
     animation: none;
   }
