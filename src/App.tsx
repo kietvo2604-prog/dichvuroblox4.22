@@ -28,6 +28,7 @@ import ClickSparkle from "./components/ClickSparkle";
 import TopupNotifier from "./components/TopupNotifier";
 import KietzBadge from "./components/KietzBadge";
 import PageLoader from "./components/PageLoader";
+import WalkingMascot from "./components/WalkingMascot";
 
 const queryClient = new QueryClient();
 
@@ -40,6 +41,7 @@ const App = () => (
         <ClickSparkle />
         <TopupNotifier />
         <KietzBadge />
+        <WalkingMascot />
         <BrowserRouter>
           <PageLoader />
           <Routes>
