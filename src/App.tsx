@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
 import Index from "./pages/Index";
 import TopUp from "./pages/TopUp";
@@ -24,12 +24,19 @@ import CTVDashboard from "./pages/CTVDashboard";
 import ResetPassword from "./pages/ResetPassword";
 import ChangePassword from "./pages/ChangePassword";
 import BoostHistory from "./pages/BoostHistory";
+import RobuxAuto from "./pages/RobuxAuto";
 import ClickSparkle from "./components/ClickSparkle";
 import TopupNotifier from "./components/TopupNotifier";
 import KietzBadge from "./components/KietzBadge";
 import PageLoader from "./components/PageLoader";
+import WalkingMascot from "./components/WalkingMascot";
 
 const queryClient = new QueryClient();
+
+const RouteMascot = () => {
+  const location = useLocation();
+  return location.pathname === "/robux-auto" ? null : <WalkingMascot />;
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -42,6 +49,7 @@ const App = () => (
         <KietzBadge />
         <BrowserRouter>
           <PageLoader />
+          <RouteMascot />
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/nap-tien" element={<Navigate to="/nap-the" replace />} />
@@ -64,6 +72,7 @@ const App = () => (
             <Route path="/lich-su-cay-thue" element={<BoostHistory />} />
             <Route path="/nap-the" element={<TopUp />} />
             <Route path="/nap-ngan-hang" element={<TopUp />} />
+            <Route path="/robux-auto" element={<RobuxAuto />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
