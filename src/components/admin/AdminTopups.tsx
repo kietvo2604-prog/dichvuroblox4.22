@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { CheckCircle, XCircle, Clock, Loader2 } from "lucide-react";
 
@@ -15,23 +14,22 @@ type TopupRequest = {
 };
 
 const AdminTopups = () => {
-  const { user } = useAuth();
   const { toast } = useToast();
   const [requests, setRequests] = useState<TopupRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("pending");
 
-  const fetchRequests = async () => {
+  const fetchRequests = useCallback(async () => {
     setLoading(true);
     let query = supabase.from("topup_requests").select("*").order("created_at", { ascending: false });
     if (filter !== "all") query = query.eq("status", filter);
     const { data } = await query;
     setRequests(data || []);
     setLoading(false);
-  };
+  }, [filter]);
 
-  useEffect(() => { fetchRequests(); }, [filter]);
+  useEffect(() => { void fetchRequests(); }, [fetchRequests]);
 
   const bonusRateFor = (amount: number): number => {
     if (amount >= 1000000) return 0.15;
@@ -51,27 +49,38 @@ const AdminTopups = () => {
     return Math.floor(amount * (1 + bonusRateFor(amount)));
   };
 
-  const handleAction = async (id: string, userId: string, amount: number, method: string, action: "approved" | "rejected") => {
+  const handleAction = async (id: string, amount: number, method: string, action: "approved" | "rejected") => {
     setActionLoading(id);
-    await supabase.from("topup_requests").update({ status: action, reviewed_by: user?.id }).eq("id", id);
+    const { data, error } = await supabase.rpc("admin_review_topup", {
+      p_request_id: id,
+      p_action: action,
+    });
+    const result = data as { success?: boolean; error?: string; credited_amount?: number } | null;
+
+    if (error || !result?.success) {
+      toast({
+        title: "Không thể xử lý yêu cầu nạp tiền",
+        description: error?.message || result?.error || "Vui lòng tải lại danh sách và thử lại.",
+        variant: "destructive",
+      });
+      setActionLoading(null);
+      return;
+    }
+
     if (action === "approved") {
-      const creditAmount = calculateCredit(amount, method);
-      const { data: profile } = await supabase.from("profiles").select("balance").eq("user_id", userId).single();
-      if (profile) {
-        await supabase.from("profiles").update({ balance: profile.balance + creditAmount }).eq("user_id", userId);
-      }
+      const creditAmount = Number(result?.credited_amount ?? calculateCredit(amount, method));
       const isCard = method.toLowerCase().includes("thẻ cào");
       toast({
-        title: "✅ Đã duyệt — Cộng tiền thành công",
+        title: "Đã duyệt — cộng tiền thành công",
         description: isCard
           ? `Mệnh giá ${formatVND(amount)} → Thực cộng ${formatVND(creditAmount)} (thuế 20%)`
           : `Nạp ${formatVND(amount)} → Thực cộng ${formatVND(creditAmount)} (bonus +${(bonusRateFor(amount) * 100).toFixed(0)}%)`,
       });
     } else {
-      toast({ title: "❌ Đã từ chối", description: `Yêu cầu nạp ${formatVND(amount)} đã bị từ chối.`, variant: "destructive" });
+      toast({ title: "Đã từ chối", description: `Yêu cầu nạp ${formatVND(amount)} đã bị từ chối.`, variant: "destructive" });
     }
     setActionLoading(null);
-    fetchRequests();
+    await fetchRequests();
   };
 
   const formatVND = (n: number) => n.toLocaleString("vi-VN") + "đ";
@@ -142,13 +151,13 @@ const AdminTopups = () => {
                         {r.status === "pending" && (
                           <div className="flex items-center justify-end gap-2">
                             <button disabled={actionLoading === r.id}
-                              onClick={() => handleAction(r.id, r.user_id, r.amount, r.method, "approved")}
+                              onClick={() => handleAction(r.id, r.amount, r.method, "approved")}
                               className="px-3 py-1.5 text-xs font-semibold gradient-primary text-primary-foreground rounded-md hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1">
                               {actionLoading === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3" />}
                               Duyệt
                             </button>
                             <button disabled={actionLoading === r.id}
-                              onClick={() => handleAction(r.id, r.user_id, r.amount, r.method, "rejected")}
+                              onClick={() => handleAction(r.id, r.amount, r.method, "rejected")}
                               className="px-3 py-1.5 text-xs font-semibold bg-destructive text-destructive-foreground rounded-md hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1">
                               {actionLoading === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3" />}
                               Từ chối
