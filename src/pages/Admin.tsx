@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, CreditCard, Package, LayoutDashboard, LogOut, ChevronLeft, Gamepad2, ShoppingBag, FolderOpen, Tag, UserPlus, FileText, Rocket, Server } from "lucide-react";
+import { Users, CreditCard, Package, LayoutDashboard, LogOut, ChevronLeft, Gamepad2, ShoppingBag, FolderOpen, Tag, UserPlus, FileText, Rocket, Server, Coins } from "lucide-react";
 import AdminUsers from "@/components/admin/AdminUsers";
 import AdminTopups from "@/components/admin/AdminTopups";
 import AdminProducts from "@/components/admin/AdminProducts";
@@ -14,8 +14,9 @@ import AdminCTV from "@/components/admin/AdminCTV";
 import AdminShopSettings from "@/components/admin/AdminShopSettings";
 import AdminBoostOrders from "@/components/admin/AdminBoostOrders";
 import AdminCardApiSettings from "@/components/admin/AdminCardApiSettings";
+import AdminRobuxOrders from "@/components/admin/AdminRobuxOrders";
 
-type Tab = "overview" | "users" | "topups" | "products" | "orders" | "categories" | "discounts" | "ctv" | "shop_settings" | "boost_orders" | "card_api";
+type Tab = "overview" | "users" | "topups" | "products" | "orders" | "categories" | "discounts" | "ctv" | "shop_settings" | "boost_orders" | "card_api" | "robux_orders";
 
 const Admin = () => {
   const { user, signOut, loading } = useAuth();
@@ -24,7 +25,7 @@ const Admin = () => {
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState<Tab>(() => {
     const saved = localStorage.getItem("admin_tab");
-    return (saved && ["overview","users","topups","products","orders","categories","discounts","ctv","shop_settings","boost_orders","card_api"].includes(saved)) ? saved as Tab : "overview";
+    return (saved && ["overview","users","topups","products","orders","categories","discounts","ctv","shop_settings","boost_orders","card_api","robux_orders"].includes(saved)) ? saved as Tab : "overview";
   });
 
   useEffect(() => {
@@ -54,6 +55,7 @@ const Admin = () => {
     { id: "overview" as Tab, name: "Tổng quan", icon: LayoutDashboard },
     { id: "orders" as Tab, name: "Đơn hàng", icon: ShoppingBag },
     { id: "boost_orders" as Tab, name: "Đơn cày thuê", icon: Rocket },
+    { id: "robux_orders" as Tab, name: "Đơn Robux", icon: Coins },
     { id: "users" as Tab, name: "Người dùng", icon: Users },
     { id: "topups" as Tab, name: "Nạp tiền", icon: CreditCard },
     { id: "card_api" as Tab, name: "API gạch thẻ", icon: Server },
@@ -111,6 +113,7 @@ const Admin = () => {
           {tab === "overview" && <AdminOverview />}
           {tab === "orders" && <AdminOrders />}
           {tab === "boost_orders" && <AdminBoostOrders />}
+          {tab === "robux_orders" && <AdminRobuxOrders />}
           {tab === "users" && <AdminUsers />}
           {tab === "topups" && <AdminTopups />}
           {tab === "card_api" && <AdminCardApiSettings />}

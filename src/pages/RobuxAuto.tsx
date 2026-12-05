@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, Check, Coins, Search, ShieldCheck } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { robuxOrders } from "@/lib/robux-orders";
 import TopBar from "@/components/TopBar";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -15,19 +17,23 @@ import {
 import { Input } from "@/components/ui/input";
 
 const ROBUX_RATE = 145;
+const MAX_ROBUX = 1_000_000_000;
 const DISCORD_URL = "https://discord.gg/shopkietz";
 const formatVND = (amount: number) => `${new Intl.NumberFormat("vi-VN").format(amount)}đ`;
 
 const RobuxAuto = () => {
+  const { user } = useAuth();
   const [username, setUsername] = useState("");
   const [robuxInput, setRobuxInput] = useState("");
   const [notice, setNotice] = useState("");
   const [orderMessage, setOrderMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const robux = robuxInput.trim() === "" ? 0 : Number(robuxInput);
   const isValidRobux =
     Number.isSafeInteger(robux) &&
     robux > 0 &&
+    robux <= MAX_ROBUX &&
     Number.isSafeInteger(robux * ROBUX_RATE);
   const total = isValidRobux ? robux * ROBUX_RATE : 0;
   const robloxFee = isValidRobux ? Math.ceil(robux * 0.3) : 0;
@@ -40,7 +46,7 @@ const RobuxAuto = () => {
   };
 
   const sendOrderRequest = async () => {
-    if (!isValidUsername || !isValidRobux) return;
+    if (!isValidUsername || !isValidRobux || submitting) return;
 
     const orderText = [
       "Yêu cầu mua Robux - ShopKietZ",
@@ -50,12 +56,30 @@ const RobuxAuto = () => {
       `Tổng dự tính: ${formatVND(total)}`,
     ].join("\n");
 
-    setOrderMessage(orderText);
+    setSubmitting(true);
+    setNotice("");
     try {
-      await navigator.clipboard.writeText(orderText);
-      setNotice("Đã sao chép nội dung yêu cầu. Dán tin nhắn vào Discord để shop xác nhận đơn.");
+      const { error } = await robuxOrders().insert({
+        roblox_username: username.trim(),
+        robux_amount: robux,
+        buyer_user_id: user?.id ?? null,
+      });
+      if (error) {
+        setNotice("Chưa thể lưu yêu cầu. Vui lòng thử lại sau.");
+        return;
+      }
+
+      setOrderMessage(orderText);
+      try {
+        await navigator.clipboard.writeText(orderText);
+        setNotice("Đơn đã được lưu và đang chờ shop duyệt. Nội dung cũng đã được sao chép để gửi qua Discord.");
+      } catch {
+        setNotice("Đơn đã được lưu và đang chờ shop duyệt. Bạn có thể sao chép nội dung bên dưới để gửi qua Discord.");
+      }
     } catch {
-      setNotice("Không thể sao chép tự động. Bạn có thể chọn và sao chép nội dung ở bên dưới.");
+      setNotice("Chưa thể lưu yêu cầu do lỗi kết nối. Vui lòng thử lại sau.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -145,7 +169,7 @@ const RobuxAuto = () => {
                     type="number"
                     inputMode="numeric"
                     min="1"
-                    max={Math.floor(Number.MAX_SAFE_INTEGER / ROBUX_RATE)}
+                    max={MAX_ROBUX}
                     step="1"
                     value={robuxInput}
                     onChange={(event) => setRobuxInput(event.target.value)}
@@ -210,17 +234,18 @@ const RobuxAuto = () => {
                 <Button
                   type="button"
                   onClick={sendOrderRequest}
-                  disabled={!isValidUsername || !isValidRobux}
+                  disabled={!isValidUsername || !isValidRobux || submitting}
+                  aria-busy={submitting}
                   className="h-12 w-full font-semibold"
                 >
                   <Check data-icon="inline-start" aria-hidden="true" />
-                  Tạo yêu cầu mua Robux
+                  {submitting ? "Đang lưu yêu cầu..." : "Tạo yêu cầu mua Robux"}
                 </Button>
                 <div role="status" aria-live="polite" aria-atomic="true" className="min-h-5 text-sm leading-relaxed text-muted-foreground">
                   {notice}
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Tạo yêu cầu sẽ sao chép nội dung để bạn gửi shop xác nhận. Trang hiện chưa xử lý thanh toán hoặc giao Robux tự động.
+                  Yêu cầu sẽ được lưu để shop duyệt; trang chưa xử lý thanh toán hoặc giao Robux tự động.
                 </p>
                 {orderMessage && (
                   <div>
@@ -261,12 +286,12 @@ const RobuxAuto = () => {
               <CardHeader className="pb-3">
                 <CardTitle className="text-lg">Đơn Robux gần đây</CardTitle>
                 <CardDescription className="leading-relaxed text-muted-foreground">
-                  Chưa có lịch sử đơn Robux được lưu trên trang này.
+                  Đơn vừa gửi được lưu an toàn để quản trị viên xử lý.
                 </CardDescription>
               </CardHeader>
               <CardContent className="pt-0">
                 <p className="rounded-lg border border-dashed border-border bg-background px-4 py-5 text-center text-sm leading-relaxed text-muted-foreground">
-                  Đơn hàng chỉ được xác nhận sau khi shop phản hồi trên Discord.
+                  Đơn đang chờ shop duyệt. Bạn có thể mở Discord để gửi thêm thông tin nếu cần.
                 </p>
               </CardContent>
             </Card>
