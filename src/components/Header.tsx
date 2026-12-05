@@ -103,16 +103,16 @@ const Header = () => {
       {/* Top blue gradient bar */}
       <div className="brand-gradient text-white">
         <div className="container mx-auto px-4 h-11 flex items-center justify-between">
-          <nav className="flex items-center gap-1 sm:gap-2 text-sm font-medium">
+          <nav className="hidden sm:flex items-center gap-1 sm:gap-2 text-sm font-medium">
             <a href="/quy-dinh-nap-the" className="px-3 py-1.5 hover:bg-white/15 rounded-md transition-colors">Chính sách</a>
             <a href="/faq" className="px-3 py-1.5 hover:bg-white/15 rounded-md transition-colors">FAQ</a>
             <a href="/faq" className="px-3 py-1.5 hover:bg-white/15 rounded-md transition-colors">Liên Hệ</a>
           </nav>
           <div className="flex items-center gap-2">
-            <button className="flex items-center gap-1.5 px-3 h-8 rounded-full bg-white/15 hover:bg-white/25 text-sm font-medium transition-colors">
+            <button className="flex items-center gap-1.5 px-2 sm:px-3 h-8 rounded-full bg-white/15 hover:bg-white/25 text-sm font-medium transition-colors">
               <Globe className="w-3.5 h-3.5" /> Vietnamese <ChevronDown className="w-3 h-3" />
             </button>
-            <button className="flex items-center gap-1.5 px-3 h-8 rounded-full bg-white/15 hover:bg-white/25 text-sm font-medium transition-colors">
+            <button className="flex items-center gap-1.5 px-2 sm:px-3 h-8 rounded-full bg-white/15 hover:bg-white/25 text-sm font-medium transition-colors">
               <Coins className="w-3.5 h-3.5" /> VND <ChevronDown className="w-3 h-3" />
             </button>
             <div className="[&_button]:!bg-white/15 [&_button:hover]:!bg-white/25 [&_button]:!text-white [&_button]:!border-0 [&_button]:!rounded-full [&_button]:!h-8 [&_button]:!w-8">
@@ -154,10 +154,10 @@ const Header = () => {
           </form>
 
           <div className="flex items-center gap-2 ml-auto">
-            <button onClick={() => navigate("/lich-su-mua")} title="Đơn hàng" className="h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">
+            <button onClick={() => navigate("/lich-su-mua")} title="Đơn hàng" className="header-compact-hide h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">
               <ShoppingCart className="w-5 h-5 text-foreground/70" />
             </button>
-            <button onClick={() => navigate("/trang-ca-nhan")} title="Yêu thích" className="h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">
+            <button onClick={() => navigate("/trang-ca-nhan")} title="Yêu thích" className="header-compact-hide h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">
               <Heart className="w-5 h-5 text-foreground/70" />
             </button>
             <a href="https://discord.gg/shopkietz" target="_blank" rel="noopener" title="Hỗ trợ" className="h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">

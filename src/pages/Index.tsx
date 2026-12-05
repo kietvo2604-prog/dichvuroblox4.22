@@ -50,7 +50,7 @@ const Index = () => {
       <Header />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6">
-        <section aria-label="Thông báo cửa hàng" className="rounded-lg border border-border bg-card px-5 py-4 shadow-sm">
+        <section aria-label="Thông báo cửa hàng" className="storefront-announcement rounded-lg border border-border bg-card px-5 py-4 shadow-sm">
           <p className="text-sm font-bold uppercase leading-relaxed text-foreground sm:text-base">
             Đọc <a href="/quy-dinh-nap-the" className="text-primary underline underline-offset-2">chính sách</a> trước khi mua hàng.
             <br />
