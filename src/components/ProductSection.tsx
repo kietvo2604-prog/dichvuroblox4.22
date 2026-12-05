@@ -33,11 +33,15 @@ const ProductSection = ({ title, products, imageUrl }: ProductSectionProps) => {
         )}
         <h2 className="font-display text-lg font-bold text-primary-foreground tracking-wide">{title}</h2>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
-        {products.map((product, i) => (
-          <ProductCard key={product.id || i} {...product} />
-        ))}
-      </div>
+      {products.length > 0 ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
+          {products.map((product, i) => (
+            <ProductCard key={product.id || i} {...product} />
+          ))}
+        </div>
+      ) : (
+        <p className="rounded-lg border border-border bg-card px-4 py-5 text-sm text-muted-foreground">Danh mục hiện chưa có sản phẩm đang bán.</p>
+      )}
     </div>
   );
 };

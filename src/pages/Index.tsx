@@ -83,7 +83,6 @@ const Index = () => {
           <div className="space-y-6">
             {categories.map((category) => {
               const categoryProducts = productsByCategory[category.name] || [];
-              if (categoryProducts.length === 0) return null;
               return (
                 <section key={category.id} id={`category-${category.slug}`} className="scroll-mt-48">
                   <ProductSection
