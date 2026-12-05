@@ -21,6 +21,7 @@ type Product = {
 const Index = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -58,21 +59,43 @@ const Index = () => {
           </p>
         </section>
 
-        <nav aria-label="Danh mục sản phẩm" className="flex flex-wrap gap-2">
-          {categories.map((category) => (
-            <a
-              key={category.id}
-              href={`#category-${category.slug}`}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary hover:text-primary sm:text-sm"
-            >
-              {category.image_url ? (
-                <img src={category.image_url} alt="" className="h-5 w-5 shrink-0 object-contain" />
-              ) : (
-                <Package className="h-4 w-4 shrink-0 text-primary" />
-              )}
-              <span>{category.name}</span>
-            </a>
-          ))}
+        <nav aria-label="Lọc theo danh mục" className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-pressed={selectedCategory === "all"}
+            onClick={() => setSelectedCategory("all")}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+              selectedCategory === "all"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-foreground hover:border-primary hover:text-primary"
+            }`}
+          >
+            <Package className="h-4 w-4 shrink-0" />
+            <span>Tất cả</span>
+          </button>
+          {categories.map((category) => {
+            const isSelected = selectedCategory === category.slug;
+            return (
+              <button
+                key={category.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setSelectedCategory(category.slug)}
+                className={`inline-flex min-h-10 items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  isSelected
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-foreground hover:border-primary hover:text-primary"
+                }`}
+              >
+                {category.image_url ? (
+                  <img src={category.image_url} alt="" className="h-5 w-5 shrink-0 object-contain" />
+                ) : (
+                  <Package className="h-4 w-4 shrink-0" />
+                )}
+                <span>{category.name}</span>
+              </button>
+            );
+          })}
         </nav>
 
         {loading ? (
@@ -81,28 +104,30 @@ const Index = () => {
           <p className="py-12 text-center text-muted-foreground">Chưa có danh mục nào.</p>
         ) : (
           <div className="space-y-6">
-            {categories.map((category) => {
-              const categoryProducts = productsByCategory[category.name] || [];
-              return (
-                <section key={category.id} id={`category-${category.slug}`} className="scroll-mt-48">
-                  <ProductSection
-                    title={category.name}
-                    imageUrl={category.image_url || undefined}
-                    products={categoryProducts.map((product) => ({
-                      id: product.id,
-                      name: product.name,
-                      price: product.price.toLocaleString("vi-VN") + "đ",
-                      numericPrice: product.price,
-                      stock: product.stock,
-                      description: product.description || "",
-                      category: product.category,
-                      imageUrl: product.image_url || undefined,
-                      product_type: product.product_type,
-                    }))}
-                  />
-                </section>
-              );
-            })}
+            {categories
+              .filter((category) => selectedCategory === "all" || category.slug === selectedCategory)
+              .map((category) => {
+                const categoryProducts = productsByCategory[category.name] || [];
+                return (
+                  <section key={category.id} id={`category-${category.slug}`}>
+                    <ProductSection
+                      title={category.name}
+                      imageUrl={category.image_url || undefined}
+                      products={categoryProducts.map((product) => ({
+                        id: product.id,
+                        name: product.name,
+                        price: product.price.toLocaleString("vi-VN") + "đ",
+                        numericPrice: product.price,
+                        stock: product.stock,
+                        description: product.description || "",
+                        category: product.category,
+                        imageUrl: product.image_url || undefined,
+                        product_type: product.product_type,
+                      }))}
+                    />
+                  </section>
+                );
+              })}
           </div>
         )}
       </main>
