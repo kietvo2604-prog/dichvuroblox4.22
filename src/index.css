@@ -176,6 +176,26 @@
   }
 }
 
+.robux-theme {
+  --background: 0 0% 4%;
+  --foreground: 0 0% 96%;
+  --card: 0 0% 7%;
+  --card-foreground: 0 0% 96%;
+  --popover: 0 0% 7%;
+  --popover-foreground: 0 0% 96%;
+  --primary: 184 78% 49%;
+  --primary-foreground: 0 0% 4%;
+  --secondary: 0 0% 14%;
+  --secondary-foreground: 0 0% 96%;
+  --muted: 0 0% 10%;
+  --muted-foreground: 0 0% 96% / 0.66;
+  --accent: 184 78% 49%;
+  --accent-foreground: 0 0% 4%;
+  --border: 0 0% 96% / 0.26;
+  --input: 0 0% 96% / 0.36;
+  --ring: 184 78% 49%;
+}
+
 @layer utilities {
   .font-display {
     font-family: 'Be Vietnam Pro', sans-serif;
