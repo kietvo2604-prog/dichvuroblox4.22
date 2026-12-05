@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -33,6 +35,44 @@ import WalkingMascot from "./components/WalkingMascot";
 
 const queryClient = new QueryClient();
 
+type ShopTheme = "light" | "dark" | "system";
+
+const ShopThemeController = () => {
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    let theme: ShopTheme = "light";
+
+    const applyTheme = (nextTheme: ShopTheme) => {
+      theme = nextTheme;
+      const isDark = theme === "dark" || (theme === "system" && mediaQuery.matches);
+      document.documentElement.classList.toggle("dark", isDark);
+      document.documentElement.classList.toggle("light", !isDark);
+    };
+
+    const handleThemeChange = (event: Event) => {
+      const value = (event as CustomEvent<ShopTheme>).detail;
+      if (value === "light" || value === "dark" || value === "system") applyTheme(value);
+    };
+    const handleSystemChange = () => {
+      if (theme === "system") applyTheme("system");
+    };
+
+    window.addEventListener("shop-theme-change", handleThemeChange);
+    mediaQuery.addEventListener("change", handleSystemChange);
+    supabase.from("shop_settings").select("value").eq("key", "shop_theme").maybeSingle().then(({ data }) => {
+      const value = data?.value;
+      applyTheme(value === "dark" || value === "system" ? value : "light");
+    });
+
+    return () => {
+      window.removeEventListener("shop-theme-change", handleThemeChange);
+      mediaQuery.removeEventListener("change", handleSystemChange);
+    };
+  }, []);
+
+  return null;
+};
+
 const RouteMascot = () => {
   const location = useLocation();
   return location.pathname === "/robux-auto" ? null : <WalkingMascot />;
@@ -42,6 +82,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <TooltipProvider>
+        <ShopThemeController />
         <Toaster />
         <Sonner />
         <ClickSparkle />
