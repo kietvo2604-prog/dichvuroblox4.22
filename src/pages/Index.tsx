@@ -120,8 +120,6 @@ const Index = () => {
                         numericPrice: product.price,
                         stock: product.stock,
                         description: product.description || "",
-                        category: product.category,
-                        imageUrl: product.image_url || undefined,
                         product_type: product.product_type,
                       }))}
                     />
