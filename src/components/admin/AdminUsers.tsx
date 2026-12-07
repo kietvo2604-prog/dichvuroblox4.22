@@ -27,12 +27,26 @@ const AdminUsers = () => {
   useEffect(() => { fetchUsers(); }, []);
 
   const updateBalance = async (userId: string, amount: number) => {
-    const user = users.find((u) => u.user_id === userId);
-    if (!user) return;
-    const newBalance = user.balance + amount;
-    if (newBalance < 0) return;
-    await supabase.from("profiles").update({ balance: newBalance }).eq("user_id", userId);
-    fetchUsers();
+    if (!Number.isInteger(amount) || amount === 0) {
+      toast({ title: "Số tiền không hợp lệ", description: "Hãy nhập số nguyên khác 0.", variant: "destructive" });
+      return;
+    }
+
+    const { data, error } = await supabase.rpc("admin_adjust_balance", {
+      p_user_id: userId,
+      p_delta: amount,
+      p_note: "Điều chỉnh số dư từ trang quản trị",
+    });
+    const result = data as { success?: boolean; error?: string } | null;
+    if (error || !result?.success) {
+      toast({
+        title: "Không thể cập nhật số dư",
+        description: error?.message || result?.error || "Vui lòng thử lại.",
+        variant: "destructive",
+      });
+      return;
+    }
+    await fetchUsers();
   };
 
   const filtered = users.filter((u) =>

@@ -116,6 +116,21 @@ CREATE TABLE public.discount_codes (
 -- ---------- topup_requests ----------
 -- Bank / card top-up log (see supabase/functions/bank-callback,card-callback).
 
+-- ---------- robux_orders ----------
+-- Public order submissions; only admins can read and review through RLS.
+CREATE TABLE public.robux_orders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  roblox_username text NOT NULL CHECK (roblox_username ~ '^[A-Za-z0-9_]{3,20}$'),
+  robux_amount integer NOT NULL CHECK (robux_amount BETWEEN 1 AND 1000000000),
+  rate_per_robux integer NOT NULL DEFAULT 145 CHECK (rate_per_robux = 145),
+  total_price bigint GENERATED ALWAYS AS (robux_amount::bigint * rate_per_robux::bigint) STORED,
+  buyer_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL
+);
+
 -- ---------- ctv_assignments ----------
 CREATE TABLE public.ctv_assignments (
   id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),

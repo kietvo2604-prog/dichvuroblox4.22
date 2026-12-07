@@ -409,6 +409,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_adjust_balance: {
+        Args: { p_delta: number; p_note?: string | null; p_user_id: string }
+        Returns: Json
+      }
+      admin_review_topup: {
+        Args: { p_action: string; p_request_id: string }
+        Returns: Json
+      }
       cancel_boost_order: {
         Args: { p_admin_note: string; p_order_id: string; p_refund: boolean }
         Returns: Json

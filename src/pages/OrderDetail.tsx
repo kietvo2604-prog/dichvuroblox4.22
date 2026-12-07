@@ -4,6 +4,7 @@ import TopBar from "@/components/TopBar";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { 
   ShoppingBag, 
@@ -24,11 +25,12 @@ import {
 } from "lucide-react";
 
 const formatVND = (n: number) => n.toLocaleString("vi-VN") + "đ";
+type Order = Database["public"]["Tables"]["orders"]["Row"];
 
 const OrderDetail = () => {
   const { id } = useParams<{ id: string }>();
   const { user, loading: authLoading } = useAuth();
-  const [order, setOrder] = useState<any>(null);
+  const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [copiedAll, setCopiedAll] = useState(false);
@@ -219,19 +221,20 @@ const OrderDetail = () => {
                     {lines.map((line: string, i: number) => (
                       <div 
                         key={i} 
-                        className="bg-background/80 border border-border rounded-lg p-3 flex items-center justify-between gap-3 hover:border-primary/30 transition-colors"
+                        className="bg-background/80 border border-border rounded-lg p-3 flex items-start justify-between gap-3 hover:border-primary/30 transition-colors"
                       >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <span className="text-xs font-bold text-primary shrink-0 w-6">
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <span className="text-xs font-bold text-primary shrink-0 w-6 pt-0.5">
                             #{i + 1}
                           </span>
-                          <span className="text-sm font-mono text-foreground truncate">
+                          <span className="text-sm font-mono leading-relaxed text-foreground whitespace-pre-wrap [overflow-wrap:anywhere] min-w-0 flex-1">
                             {line}
                           </span>
                         </div>
                         <button
                           onClick={() => handleCopy(line, i)}
-                          className="p-1.5 rounded-md hover:bg-primary/10 transition-colors shrink-0"
+                          className="inline-flex size-10 items-center justify-center rounded-md hover:bg-primary/10 transition-colors shrink-0"
+                          aria-label={`Sao chép thông tin tài khoản ${i + 1}`}
                           title="Sao chép"
                         >
                           {copiedIndex === i ? (
