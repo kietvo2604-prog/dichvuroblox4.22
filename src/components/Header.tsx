@@ -19,6 +19,7 @@ const Header = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [balance, setBalance] = useState<number | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [hotline, setHotline] = useState("0987672604");
   const [email, setEmail] = useState("support@shopkietz.com");
@@ -54,12 +55,13 @@ const Header = () => {
   }, []);
 
   useEffect(() => {
-    if (!user) { setIsAdmin(false); setBalance(null); return; }
+    if (!user) { setIsAdmin(false); setBalance(null); setAvatarUrl(null); return; }
     supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").then(({ data }) => {
       setIsAdmin(!!(data && data.length > 0));
     });
-    supabase.from("profiles").select("balance").eq("user_id", user.id).single().then(({ data }) => {
+    supabase.from("profiles").select("balance, avatar_url").eq("user_id", user.id).single().then(({ data }) => {
       setBalance(data?.balance ?? 0);
+      setAvatarUrl(data?.avatar_url ?? null);
     });
   }, [user]);
 
@@ -167,8 +169,16 @@ const Header = () => {
             {user ? (
               <div className="relative" ref={userMenuRef} onMouseEnter={isTouch ? undefined : () => { clearHoverTimer(userMenuTimer); setUserMenuOpen(true); }} onMouseLeave={isTouch ? undefined : () => delayClose(userMenuTimer, setUserMenuOpen)}>
                 <button onClick={() => setUserMenuOpen(!userMenuOpen)} className="flex items-center gap-2.5 pl-1 pr-3 h-11 rounded-xl border border-border bg-card hover:bg-muted transition-colors">
-                  <div className="w-9 h-9 rounded-lg brand-gradient flex items-center justify-center text-white text-sm font-bold overflow-hidden">
-                    {displayName.charAt(0).toUpperCase()}
+                  <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden">
+                    <img
+                      src={avatarUrl || "/images/default-avatar.png"}
+                      alt=""
+                      className="h-full w-full object-cover"
+                      onError={(event) => {
+                        event.currentTarget.onerror = null;
+                        event.currentTarget.src = "/images/default-avatar.png";
+                      }}
+                    />
                   </div>
                   <div className="hidden sm:flex flex-col items-start leading-tight">
                     <span className="text-xs font-bold text-foreground max-w-[110px] truncate uppercase">{displayName}</span>
