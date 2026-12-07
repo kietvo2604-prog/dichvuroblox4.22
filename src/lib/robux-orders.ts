@@ -35,11 +35,15 @@ type RobuxOrderTable = {
 };
 
 type RobuxOrdersDatabase = Omit<Database, "public"> & {
-  public: Omit<Database["public"], "Tables"> & {
+  public: Omit<Database["public"], "Tables" | "Functions"> & {
     Tables: Database["public"]["Tables"] & { robux_orders: RobuxOrderTable };
+    Functions: Database["public"]["Functions"] & {
+      get_pending_robux_order_count: { Args: never; Returns: number };
+    };
   };
 };
 
 const typedSupabase = supabase as unknown as SupabaseClient<RobuxOrdersDatabase>;
 
 export const robuxOrders = () => typedSupabase.from("robux_orders");
+export const pendingRobuxOrderCount = () => typedSupabase.rpc("get_pending_robux_order_count");

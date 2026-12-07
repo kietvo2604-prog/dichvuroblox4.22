@@ -18,19 +18,26 @@ import AdminRobuxOrders from "@/components/admin/AdminRobuxOrders";
 
 type Tab = "overview" | "users" | "topups" | "products" | "orders" | "categories" | "discounts" | "ctv" | "shop_settings" | "boost_orders" | "card_api" | "robux_orders";
 
+const validTabs: Tab[] = ["overview", "users", "topups", "products", "orders", "categories", "discounts", "ctv", "shop_settings", "boost_orders", "card_api", "robux_orders"];
+
 const Admin = () => {
   const { user, signOut, loading } = useAuth();
   const navigate = useNavigate();
   const [isAdmin, setIsAdmin] = useState(false);
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState<Tab>(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    if (requested && validTabs.includes(requested as Tab)) return requested as Tab;
     const saved = localStorage.getItem("admin_tab");
-    return (saved && ["overview","users","topups","products","orders","categories","discounts","ctv","shop_settings","boost_orders","card_api","robux_orders"].includes(saved)) ? saved as Tab : "overview";
+    return saved && validTabs.includes(saved as Tab) ? saved as Tab : "overview";
   });
 
   useEffect(() => {
     localStorage.setItem("admin_tab", tab);
-  }, [tab]);
+    if (new URLSearchParams(window.location.search).has("tab")) {
+      navigate("/admin", { replace: true });
+    }
+  }, [tab, navigate]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
