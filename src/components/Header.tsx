@@ -1,4 +1,4 @@
-import { Search, ShoppingCart, Heart, MessageCircle, ChevronDown, LogOut, User, Shield, Globe, Coins, Package, CreditCard, Newspaper, Home, Phone, Mail, LayoutGrid, Menu, X, HelpCircle, FileText, Gamepad2 } from "lucide-react";
+import { Search, ShoppingCart, Heart, MessageCircle, ChevronDown, LogOut, User, Shield, Globe, Coins, Package, CreditCard, Newspaper, Home, Phone, Mail, LayoutGrid, Menu, X, HelpCircle, FileText, Gamepad2, Wallet } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -204,6 +204,31 @@ const Header = () => {
             <button onClick={() => setMobileOpen(!mobileOpen)} className="md:hidden h-11 w-11 rounded-xl border border-border bg-card flex items-center justify-center">
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
+          </div>
+        </div>
+
+        {/* Mobile balance, between utility actions and product search */}
+        <div className="md:hidden px-4 pb-3">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Wallet className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-muted-foreground">Số dư tài khoản</p>
+                {user ? (
+                  <p className="truncate text-sm font-bold text-foreground">{(balance ?? 0).toLocaleString("vi-VN")}đ</p>
+                ) : (
+                  <p className="text-sm font-semibold text-foreground">Đăng nhập để xem số dư</p>
+                )}
+              </div>
+            </div>
+            <a
+              href={user ? "/nap-ngan-hang" : "/dang-nhap"}
+              className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+            >
+              {user ? "Nạp tiền" : "Đăng nhập"}
+            </a>
           </div>
         </div>
 
