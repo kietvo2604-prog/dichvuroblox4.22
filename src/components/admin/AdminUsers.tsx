@@ -56,13 +56,13 @@ const AdminUsers = () => {
   const formatVND = (n: number) => n.toLocaleString("vi-VN") + "đ";
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold text-primary neon-text">QUẢN LÝ NGƯỜI DÙNG</h1>
-        <span className="text-sm text-muted-foreground">{users.length} người dùng</span>
+    <div className="min-w-0 space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-display text-lg sm:text-2xl font-bold text-primary neon-text">QUẢN LÝ NGƯỜI DÙNG</h1>
+        <span className="text-xs sm:text-sm text-muted-foreground">{users.length} người dùng</span>
       </div>
 
-      <div className="relative max-w-sm">
+      <div className="relative w-full max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <input
           type="text"
@@ -73,7 +73,59 @@ const AdminUsers = () => {
         />
       </div>
 
-      <div className="bg-card border border-border rounded-xl overflow-hidden neon-card">
+      <div className="space-y-3 sm:hidden">
+        {loading ? (
+          <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">Đang tải...</div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">Không có người dùng</div>
+        ) : filtered.map((u) => (
+          <article key={u.id} className="rounded-xl border border-border bg-card p-4 neon-card">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="truncate font-semibold text-foreground">{u.display_name || "Người dùng"}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">Tham gia {new Date(u.created_at).toLocaleDateString("vi-VN")}</p>
+              </div>
+              <p className="shrink-0 text-sm font-bold text-primary">{formatVND(u.balance)}</p>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                onClick={() => {
+                  const amt = prompt("Nhập số tiền cộng thêm:");
+                  if (amt && !isNaN(Number(amt))) updateBalance(u.user_id, Number(amt));
+                }}
+                className="rounded-md px-2.5 py-2 text-xs font-semibold gradient-primary text-primary-foreground hover:opacity-90"
+              >
+                + Cộng tiền
+              </button>
+              <button
+                onClick={() => {
+                  const amt = prompt("Nhập số tiền trừ:");
+                  if (amt && !isNaN(Number(amt))) updateBalance(u.user_id, -Number(amt));
+                }}
+                className="rounded-md bg-destructive px-2.5 py-2 text-xs font-semibold text-destructive-foreground hover:opacity-90"
+              >
+                - Trừ tiền
+              </button>
+              <button
+                onClick={async () => {
+                  const email = prompt("Nhập email người dùng để gửi link đổi mật khẩu:");
+                  if (!email) return;
+                  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                    redirectTo: window.location.origin + "/dang-nhap",
+                  });
+                  if (error) toast({ title: "Lỗi", description: error.message, variant: "destructive" });
+                  else toast({ title: "✅ Đã gửi link đổi mật khẩu!" });
+                }}
+                className="col-span-2 rounded-md border border-border bg-muted px-2.5 py-2 text-xs font-semibold text-foreground hover:bg-border"
+              >
+                <Mail className="mr-1 inline size-3" />Đổi mật khẩu
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div className="hidden rounded-xl border border-border bg-card neon-card sm:block">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>

@@ -4,6 +4,7 @@ import TopBar from "@/components/TopBar";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { Mail, Phone, ShieldOff, Loader2, Facebook, Twitter, Youtube, KeyRound } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -16,7 +17,7 @@ const Profile = () => {
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Database["public"]["Tables"]["profiles"]["Row"] | null>(null);
   const [totalTopup, setTotalTopup] = useState(0);
   const [totalSpent, setTotalSpent] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -30,16 +31,16 @@ const Profile = () => {
     (async () => {
       const { data: p } = await supabase.from("profiles").select("*").eq("user_id", user.id).single();
       setProfile(p);
-      setFullName((p as any)?.full_name || "");
-      setPhone((p as any)?.phone || "");
+      setFullName(p?.full_name || "");
+      setPhone(p?.phone || "");
 
       const { data: topups } = await supabase
         .from("topup_requests").select("amount").eq("user_id", user.id).eq("status", "approved");
-      setTotalTopup((topups || []).reduce((s, t: any) => s + (t.amount || 0), 0));
+      setTotalTopup(topups?.reduce((sum, topup) => sum + (topup.amount || 0), 0) ?? 0);
 
       const { data: orders } = await supabase
         .from("orders").select("price").eq("user_id", user.id);
-      setTotalSpent((orders || []).reduce((s, o: any) => s + (o.price || 0), 0));
+      setTotalSpent(orders?.reduce((sum, order) => sum + (order.price || 0), 0) ?? 0);
 
       setLoading(false);
     })();
@@ -76,11 +77,12 @@ const Profile = () => {
           {/* LEFT — User card */}
           <div className="bg-card border border-border rounded-xl overflow-hidden neon-card">
             <div className="bg-gradient-to-br from-blue-500 to-blue-700 p-5 sm:p-6 text-center">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white mx-auto overflow-hidden border-4 border-white/30 flex items-center justify-center text-3xl font-bold text-blue-700">
-
-                {profile?.avatar_url
-                  ? <img src={profile.avatar_url} alt="avatar" className="w-full h-full object-cover" />
-                  : (username || "U").charAt(0).toUpperCase()}
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white mx-auto overflow-hidden border-4 border-white/30">
+                <img
+                  src={profile?.avatar_url || "/images/default-avatar.png"}
+                  alt={`Ảnh đại diện của ${username}`}
+                  className="w-full h-full object-cover"
+                />
               </div>
               <h2 className="mt-3 text-white text-xl font-bold">{username}</h2>
               <p className="text-white/80 text-sm">{formatVND(balance)}</p>
