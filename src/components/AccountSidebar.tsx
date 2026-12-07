@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { User, Shield, KeyRound, Package, Wallet, History, Heart, LifeBuoy, LogOut } from "lucide-react";
+import { User, Shield, KeyRound, Package, Wallet, History, Heart, LifeBuoy, LogOut, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
-type NavItem = { label: string; to?: string; icon: any; onClick?: () => void };
+type NavItem = { label: string; to?: string; icon: LucideIcon; onClick?: () => void };
 
 const AccountSidebar = () => {
   const { user, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [profile, setProfile] = useState<{ display_name?: string; username?: string; avatar_url?: string; balance?: number } | null>(null);
+  const [profile, setProfile] = useState<{ display_name?: string | null; username?: string | null; avatar_url?: string | null; balance?: number | null } | null>(null);
 
   useEffect(() => {
     if (!user) return;
     supabase.from("profiles").select("display_name, username, avatar_url, balance").eq("user_id", user.id).maybeSingle()
-      .then(({ data }) => setProfile(data as any));
+      .then(({ data }) => setProfile(data));
   }, [user]);
 
   const sections: { title: string; items: NavItem[] }[] = [
@@ -45,8 +45,6 @@ const AccountSidebar = () => {
   ];
 
   const displayName = profile?.display_name || profile?.username || user?.email?.split("@")[0] || "Khách";
-  const initial = displayName.charAt(0).toUpperCase();
-
   const isActive = (to?: string) => !!to && location.pathname === to;
 
   return (
@@ -55,13 +53,11 @@ const AccountSidebar = () => {
       <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="relative">
-            {profile?.avatar_url ? (
-              <img src={profile.avatar_url} alt={displayName} className="w-12 h-12 rounded-full object-cover border-2 border-primary/40" />
-            ) : (
-              <div className="w-12 h-12 rounded-full bg-primary/15 text-primary font-bold flex items-center justify-center border-2 border-primary/40">
-                {initial}
-              </div>
-            )}
+            <img
+              src={profile?.avatar_url || "/images/default-avatar.png"}
+              alt={`Ảnh đại diện của ${displayName}`}
+              className="w-12 h-12 rounded-full object-cover border-2 border-primary/40"
+            />
             <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-card" />
           </div>
           <div className="min-w-0">

@@ -45,13 +45,11 @@ const TopUpLeaderboard = () => {
           <div key={l.user_id} className={`flex items-center gap-3 p-2.5 rounded-lg ${i < 3 ? "bg-primary/5 border border-primary/10" : "bg-muted/50"}`}>
             {rankIcon(i)}
             <div className="w-8 h-8 rounded-full bg-muted border border-border overflow-hidden shrink-0">
-              {l.avatar_url ? (
-                <img src={l.avatar_url} alt="" className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-xs font-bold text-muted-foreground">
-                  {(l.display_name || "?")[0]}
-                </div>
-              )}
+              <img
+                src={l.avatar_url || "/images/default-avatar.png"}
+                alt=""
+                className="w-full h-full object-cover"
+              />
             </div>
             <span className="text-sm font-medium text-foreground flex-1 truncate">{maskName(l.display_name)}</span>
             <span className="text-sm font-bold text-primary font-mono">{formatVND(l.total_amount)}</span>

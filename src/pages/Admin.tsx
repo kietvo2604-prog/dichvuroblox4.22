@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, CreditCard, Package, LayoutDashboard, LogOut, ChevronLeft, Gamepad2, ShoppingBag, FolderOpen, Tag, UserPlus, FileText, Rocket, Server, Coins } from "lucide-react";
+import { Users, CreditCard, Package, LayoutDashboard, LogOut, ChevronLeft, Gamepad2, ShoppingBag, FolderOpen, Tag, UserPlus, FileText, Rocket, Server, Coins, Menu, X } from "lucide-react";
 import AdminUsers from "@/components/admin/AdminUsers";
 import AdminTopups from "@/components/admin/AdminTopups";
 import AdminProducts from "@/components/admin/AdminProducts";
@@ -31,7 +31,7 @@ const Admin = () => {
   useEffect(() => {
     localStorage.setItem("admin_tab", tab);
   }, [tab]);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (loading) return;
@@ -69,46 +69,55 @@ const Admin = () => {
   return (
     <div className="min-h-screen bg-background flex flex-col md:flex-row">
       {/* Mobile top bar */}
-      <div className="md:hidden bg-card border-b border-border p-3 flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center gap-2">
-          <Gamepad2 className="w-6 h-6 text-primary" />
-          <span className="font-display text-sm font-bold text-primary">ADMIN</span>
+      <div className="md:hidden bg-card border-b border-border px-3 py-2.5 flex items-center justify-between gap-3 sticky top-0 z-30">
+        <div className="flex min-w-0 items-center gap-2">
+          <Gamepad2 className="size-5 shrink-0 text-primary" />
+          <div className="min-w-0">
+            <span className="block font-display text-[11px] font-bold tracking-wider text-muted-foreground">ADMIN</span>
+            <span className="block truncate text-sm font-semibold text-foreground">{tabs.find((item) => item.id === tab)?.name}</span>
+          </div>
         </div>
-        <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 rounded bg-muted border border-border">
-          <LayoutDashboard className="w-4 h-4" />
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+          aria-label={sidebarOpen ? "Đóng menu quản trị" : "Mở menu quản trị"}
+          aria-expanded={sidebarOpen}
+          className="shrink-0 rounded-lg border border-border bg-muted p-2 text-foreground"
+        >
+          {sidebarOpen ? <X className="size-4" /> : <Menu className="size-4" />}
         </button>
       </div>
 
-      <aside className={`bg-card border-r border-border md:flex md:flex-col transition-all duration-300 ${sidebarOpen ? "flex flex-col w-full md:w-64" : "hidden md:flex md:w-16"}`}>
+      <aside className={`bg-card border-b border-border md:border-b-0 md:border-r md:flex md:flex-col transition-all duration-300 ${sidebarOpen ? "flex flex-col w-full md:w-64" : "hidden md:flex md:w-16"}`}>
         <div className="hidden md:flex p-4 border-b border-border items-center gap-2">
           <Gamepad2 className="w-7 h-7 text-primary shrink-0" />
           {sidebarOpen && <span className="font-display text-sm font-bold text-primary tracking-wider">ADMIN</span>}
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="ml-auto p-1 rounded hover:bg-muted transition-colors">
+          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="ml-auto p-1 rounded hover:bg-muted transition-colors" aria-label={sidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}>
             <ChevronLeft className={`w-4 h-4 text-muted-foreground transition-transform ${!sidebarOpen ? "rotate-180" : ""}`} />
           </button>
         </div>
-        <nav className="flex-1 p-2 space-y-1 overflow-x-auto md:overflow-y-auto flex md:block gap-1">
+        <nav aria-label="Danh mục quản trị" className="grid max-h-[50vh] grid-cols-2 gap-1 overflow-y-auto p-2 md:block md:max-h-none md:flex-1 md:space-y-1 md:overflow-y-auto">
           {tabs.map((t) => (
             <button key={t.id} onClick={() => { setTab(t.id); if (window.innerWidth < 768) setSidebarOpen(false); }}
-              className={`shrink-0 md:w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+              aria-current={tab === t.id ? "page" : undefined}
+              className={`min-w-0 md:w-full flex items-center gap-2 md:gap-3 px-2.5 md:px-3 py-2.5 rounded-lg text-left text-xs md:text-sm font-medium transition-all ${
                 tab === t.id ? "gradient-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted"
               }`}>
-              <t.icon className="w-5 h-5 shrink-0" />
-              <span className={sidebarOpen ? "inline" : "hidden md:hidden"}>{t.name}</span>
-              <span className="md:hidden">{t.name}</span>
+              <t.icon className="size-4 md:size-5 shrink-0" />
+              <span className={sidebarOpen ? "truncate" : "truncate md:hidden"}>{t.name}</span>
             </button>
           ))}
         </nav>
-        <div className="p-2 border-t border-border space-y-1 hidden md:block">
+        <div className="p-2 border-t border-border flex flex-col gap-1 md:block md:space-y-1">
           <a href="/" className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold gradient-primary text-primary-foreground hover:opacity-90 transition-all">
-            <ChevronLeft className="w-5 h-5 shrink-0" />{sidebarOpen && <span>Về trang chủ Shop</span>}
+            <ChevronLeft className="w-5 h-5 shrink-0" /><span className={sidebarOpen ? "inline" : "hidden md:hidden"}>Về trang chủ Shop</span>
           </a>
           <button onClick={signOut} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-destructive hover:bg-muted transition-all">
-            <LogOut className="w-5 h-5 shrink-0" />{sidebarOpen && <span>Đăng xuất</span>}
+            <LogOut className="w-5 h-5 shrink-0" /><span className={sidebarOpen ? "inline" : "hidden md:hidden"}>Đăng xuất</span>
           </button>
         </div>
       </aside>
-      <main className="flex-1 p-3 sm:p-6 overflow-auto">
+      <main className="min-w-0 flex-1 overflow-auto p-3 sm:p-6">
         <div className="max-w-6xl mx-auto">
           {tab === "overview" && <AdminOverview />}
           {tab === "orders" && <AdminOrders />}
