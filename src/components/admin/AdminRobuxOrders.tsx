@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { robuxOrders, type RobuxOrder, type RobuxOrderStatus } from "@/lib/robux-orders";
-import { CheckCircle, Clock, Loader2, RefreshCw, XCircle } from "lucide-react";
+import {
+  DEFAULT_ROBUX_RATE,
+  getRobuxRate,
+  reviewRobuxOrderWithRefund,
+  robuxOrders,
+  setRobuxRate,
+  type RobuxOrder,
+  type RobuxOrderStatus,
+} from "@/lib/robux-orders";
+import { CheckCircle, Clock, Loader2, RefreshCw, Save, XCircle } from "lucide-react";
 
 type Filter = RobuxOrderStatus | "all";
 const filters: Filter[] = ["pending", "approved", "rejected", "all"];
@@ -16,6 +24,13 @@ const AdminRobuxOrders = () => {
   const [filter, setFilter] = useState<Filter>("pending");
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [rateInput, setRateInput] = useState<string>(String(DEFAULT_ROBUX_RATE));
+  const [savingRate, setSavingRate] = useState(false);
+
+  const fetchRate = useCallback(async () => {
+    const currentRate = await getRobuxRate();
+    setRateInput(String(currentRate));
+  }, []);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -34,34 +49,56 @@ const AdminRobuxOrders = () => {
   }, [filter, toast]);
 
   useEffect(() => {
+    void fetchRate();
+  }, [fetchRate]);
+
+  useEffect(() => {
     void fetchOrders();
   }, [fetchOrders]);
 
+  const handleSaveRate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numericRate = Number(rateInput.trim());
+    if (!Number.isInteger(numericRate) || numericRate <= 0 || numericRate > 100000) {
+      toast({
+        title: "Tỉ giá không hợp lệ",
+        description: "Nhập số nguyên dương từ 1 đến 100.000 (đ / R$).",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSavingRate(true);
+    const { error } = await setRobuxRate(numericRate);
+    setSavingRate(false);
+
+    if (error) {
+      toast({ title: "Không thể lưu tỉ giá", description: error, variant: "destructive" });
+      return;
+    }
+
+    setRateInput(String(numericRate));
+    toast({ title: `Đã cập nhật tỉ giá Robux: ${formatVND(numericRate)} / R$` });
+  };
+
   const handleReview = async (order: RobuxOrder, status: "approved" | "rejected") => {
     if (!user) return;
-    const actionLabel = status === "approved" ? "duyệt" : "từ chối";
+    const actionLabel = status === "approved" ? "duyệt" : "từ chối & hoàn tiền";
     if (!window.confirm(`Bạn muốn ${actionLabel} đơn ${formatRobux(order.robux_amount)} của ${order.roblox_username}?`)) return;
 
     setActionLoading(order.id);
-    const { data, error } = await robuxOrders()
-      .update({ status, reviewed_at: new Date().toISOString(), reviewed_by: user.id })
-      .eq("id", order.id)
-      .eq("status", "pending")
-      .select("id")
-      .maybeSingle();
+    const result = await reviewRobuxOrderWithRefund(order.id, status);
     setActionLoading(null);
 
-    if (error) {
-      toast({ title: "Không thể cập nhật đơn", description: error.message, variant: "destructive" });
-      return;
-    }
-    if (!data) {
-      toast({ title: "Đơn đã được xử lý", description: "Tải lại danh sách để xem trạng thái mới." });
+    if (!result.success) {
+      toast({ title: "Không thể cập nhật đơn", description: result.error || "Vui lòng thử lại.", variant: "destructive" });
       await fetchOrders();
       return;
     }
 
-    toast({ title: status === "approved" ? "Đã duyệt đơn Robux" : "Đã từ chối đơn Robux" });
+    toast({
+      title: status === "approved" ? "Đã duyệt đơn Robux" : "Đã từ chối & hoàn tiền đơn Robux",
+    });
     await fetchOrders();
   };
 
@@ -76,11 +113,14 @@ const AdminRobuxOrders = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 id="robux-orders-title" className="font-display text-2xl font-bold text-primary">ĐƠN MUA ROBUX</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Xem yêu cầu đã lưu và duyệt từng đơn một lần.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Chỉnh tỉ giá Robux, xem yêu cầu và duyệt hoặc từ chối hoàn tiền.</p>
         </div>
         <button
           type="button"
-          onClick={() => void fetchOrders()}
+          onClick={() => {
+            void fetchRate();
+            void fetchOrders();
+          }}
           disabled={loading}
           className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50"
         >
@@ -88,6 +128,32 @@ const AdminRobuxOrders = () => {
           Làm mới
         </button>
       </div>
+
+      <form onSubmit={handleSaveRate} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4">
+        <div className="min-w-[220px] flex-1 sm:max-w-xs">
+          <label htmlFor="admin-robux-rate" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Tỉ giá Robux (đ / 1 R$)
+          </label>
+          <input
+            id="admin-robux-rate"
+            type="number"
+            min={1}
+            max={100000}
+            step={1}
+            value={rateInput}
+            onChange={(e) => setRateInput(e.target.value)}
+            className="w-full rounded-lg border border-border bg-background px-3.5 py-2 font-mono text-sm font-semibold text-foreground focus:border-primary focus:outline-none"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={savingRate}
+          className="inline-flex items-center gap-2 rounded-lg gradient-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+        >
+          {savingRate ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Save aria-hidden="true" className="h-4 w-4" />}
+          {savingRate ? "Đang lưu..." : "Lưu tỉ giá"}
+        </button>
+      </form>
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc đơn Robux">
         {filters.map((value) => (
