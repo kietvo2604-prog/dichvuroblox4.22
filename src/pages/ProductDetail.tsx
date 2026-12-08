@@ -399,7 +399,7 @@ const ProductDetail = () => {
   </span>
   {product.product_type !== "boost" && product.stock > 0 && (
     <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${isPreOrderAccount ? "bg-amber-500/15 text-amber-500 border-amber-500/30" : "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"}`}>
-      {isPreOrderAccount ? "Không có sẵn" : "Có sẵn"}
+      {isPreOrderAccount ? "Đợi giao" : "Có sẵn"}
     </span>
   )}
   <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${product.product_type === "boost" ? "bg-accent/10 text-accent border-accent/30" : product.stock > 0 ? "bg-primary/10 text-primary border-primary/30" : "bg-destructive/10 text-destructive border-destructive/30"}`}>

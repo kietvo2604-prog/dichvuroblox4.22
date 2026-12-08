@@ -157,7 +157,7 @@ const ProductCard = ({
           : "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
       }`}
     >
-      {isPreOrderAccount ? "Không có sẵn" : "Có sẵn"}
+      {isPreOrderAccount ? "Đợi giao" : "Có sẵn"}
     </span>
   )}
   {!isBoost && stock <= 0 && (
