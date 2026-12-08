@@ -9,8 +9,8 @@ interface Product {
   stock: number;
   description: string;
   product_type?: string;
+  account_availability?: string | null;
 }
-
 
 interface ProductSectionProps {
   title: string;
