@@ -15,6 +15,8 @@ import {
 import PurchaseConfirmDialog from "./PurchaseConfirmDialog";
 import BoostPurchaseDialog from "./BoostPurchaseDialog";
 
+const ZALO_PENDING_MESSAGE = "Vui lòng liên hệ zalo ad 0987672604 kèm mã đơn để được duyệt";
+
 interface ProductCardProps {
   id?: string;
   name: string;
@@ -23,9 +25,19 @@ interface ProductCardProps {
   stock: number;
   description: string;
   product_type?: string;
+  account_availability?: string | null;
 }
 
-const ProductCard = ({ id, name, price, numericPrice, stock, description, product_type }: ProductCardProps) => {
+const ProductCard = ({
+  id,
+  name,
+  price,
+  numericPrice,
+  stock,
+  description,
+  product_type,
+  account_availability,
+}: ProductCardProps) => {
   const { user } = useAuth();
   const { toast } = useToast();
   const [buying, setBuying] = useState(false);
@@ -33,10 +45,12 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, produc
   const [purchasedQuantity, setPurchasedQuantity] = useState(0);
   const [purchasedOrderCode, setPurchasedOrderCode] = useState("");
   const [purchasedOrderId, setPurchasedOrderId] = useState("");
+  const [purchasedIsPreOrder, setPurchasedIsPreOrder] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [showBoost, setShowBoost] = useState(false);
   const [showInsufficientBalance, setShowInsufficientBalance] = useState(false);
   const isBoost = product_type === "boost";
+  const isPreOrderAccount = !isBoost && account_availability === "pre_order";
 
   const tags = description
     .split("\n")
@@ -44,7 +58,6 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, produc
     .filter((line) => Boolean(line) && !/^https?:\/\//i.test(line))
     .slice(0, 1);
 
-  // ✅ XỬ LÝ LỖI SỐ DƯ KHÔNG ĐỦ - DIALOG GIỮA MÀN HÌNH
   const handleInsufficientBalance = (errorMsg: string) => {
     if (errorMsg.includes("không đủ") || errorMsg.includes("Số dư")) {
       setShowInsufficientBalance(true);
@@ -65,16 +78,16 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, produc
       p_username: username, p_password: password, p_note: note,
     });
     setBuying(false);
-    if (error) { 
+    if (error) {
       if (handleInsufficientBalance(error.message)) return;
-      toast({ title: "Lỗi", description: error.message, variant: "destructive" }); 
-      return; 
+      toast({ title: "Lỗi", description: error.message, variant: "destructive" });
+      return;
     }
     const r = data as any;
-    if (!r?.success) { 
+    if (!r?.success) {
       if (r?.error && handleInsufficientBalance(r.error)) return;
-      toast({ title: "❌ " + (r?.error || "Đặt thất bại"), variant: "destructive" }); 
-      return; 
+      toast({ title: "❌ " + (r?.error || "Đặt thất bại"), variant: "destructive" });
+      return;
     }
     setShowBoost(false);
     toast({ title: "✅ Đã đặt dịch vụ cày thuê!", description: `Mã đơn: ${r.order_code}` });
@@ -95,25 +108,33 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, produc
       p_discount_code: discountCode || null,
     });
 
-    if (error) { 
+    if (error) {
       if (handleInsufficientBalance(error.message)) { setBuying(false); return; }
-      toast({ title: "Lỗi", description: error.message, variant: "destructive" }); 
-      setBuying(false); 
-      return; 
+      toast({ title: "Lỗi", description: error.message, variant: "destructive" });
+      setBuying(false);
+      return;
     }
 
     const result = data as any;
-    if (!result.success) { 
+    if (!result.success) {
       if (result.error && handleInsufficientBalance(result.error)) { setBuying(false); return; }
-      toast({ title: "❌ " + result.error, variant: "destructive" }); 
-      setBuying(false); 
-      return; 
+      toast({ title: "❌ " + result.error, variant: "destructive" });
+      setBuying(false);
+      return;
+    }
+
+    if (isPreOrderAccount && result.order_id) {
+      await supabase
+        .from("orders")
+        .update({ status: "pending", admin_note: ZALO_PENDING_MESSAGE } as any)
+        .eq("id", result.order_id);
     }
 
     setBuying(false);
     setPurchasedQuantity(result.quantity || quantity);
     setPurchasedOrderCode(result.order_code);
     setPurchasedOrderId(result.order_id);
+    setPurchasedIsPreOrder(isPreOrderAccount);
     setShowAccDialog(true);
   };
 
@@ -128,6 +149,17 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, produc
             <span className={`inline-flex items-center rounded-sm px-2 py-1 text-xs font-bold text-accent-foreground ${isBoost ? "bg-accent" : stock > 0 ? "bg-accent" : "bg-destructive text-destructive-foreground"}`}>
               {isBoost ? "Nhận đơn cày thuê" : `Kho hàng: ${stock.toLocaleString("vi-VN")}`}
             </span>
+            {!isBoost && (
+              <span
+                className={`inline-flex items-center rounded-sm px-2 py-1 text-xs font-bold border ${
+                  isPreOrderAccount
+                    ? "bg-amber-500/15 text-amber-500 border-amber-500/30"
+                    : "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+                }`}
+              >
+                {isPreOrderAccount ? "Chưa có sẵn" : "Có sẵn"}
+              </span>
+            )}
             {!isBoost && stock <= 0 && (
               <span className="inline-flex items-center rounded-sm bg-muted px-2 py-1 text-xs font-bold text-muted-foreground">Hết hàng</span>
             )}
@@ -139,22 +171,22 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, produc
         </div>
 
         <div className="mt-auto grid grid-cols-2 gap-2 pt-2">
-            {id ? (
-              <Link to={`/san-pham/${id}`} className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-muted border border-border hover:bg-border transition-colors text-xs font-semibold text-foreground">
-                <Eye className="w-3.5 h-3.5" /> Chi tiết
-              </Link>
-            ) : <span />}
-            {user ? (
-              <button onClick={() => isBoost ? setShowBoost(true) : setShowConfirm(true)} disabled={buying || (!isBoost && stock <= 0)} className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-xs font-bold disabled:opacity-50">
-                {buying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShoppingCart className="w-3.5 h-3.5" />}
-                {buying ? "..." : !isBoost && stock <= 0 ? "Hết" : isBoost ? "Đặt cày" : "Mua ngay"}
-              </button>
-            ) : (
-              <Link to="/dang-nhap" className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-xs font-bold">
-                <ShoppingCart className="w-3.5 h-3.5" /> Đăng nhập
-              </Link>
-            )}
-          </div>
+          {id ? (
+            <Link to={`/san-pham/${id}`} className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-muted border border-border hover:bg-border transition-colors text-xs font-semibold text-foreground">
+              <Eye className="w-3.5 h-3.5" /> Chi tiết
+            </Link>
+          ) : <span />}
+          {user ? (
+            <button onClick={() => isBoost ? setShowBoost(true) : setShowConfirm(true)} disabled={buying || (!isBoost && stock <= 0)} className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-xs font-bold disabled:opacity-50">
+              {buying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShoppingCart className="w-3.5 h-3.5" />}
+              {buying ? "..." : !isBoost && stock <= 0 ? "Hết" : isBoost ? "Đặt cày" : isPreOrderAccount ? "Đặt trước" : "Mua ngay"}
+            </button>
+          ) : (
+            <Link to="/dang-nhap" className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-xs font-bold">
+              <ShoppingCart className="w-3.5 h-3.5" /> Đăng nhập
+            </Link>
+          )}
+        </div>
       </div>
 
       <PurchaseConfirmDialog
@@ -181,8 +213,14 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, produc
         <Dialog open={showAccDialog} onOpenChange={setShowAccDialog}>
           <DialogContent className="sm:max-w-md" onPointerDownOutside={(e) => e.preventDefault()}>
             <DialogHeader>
-              <DialogTitle className="text-primary flex items-center gap-2">✅ Mua hàng thành công!</DialogTitle>
-              <DialogDescription>Đơn hàng đã được tạo. Xem chi tiết đơn hàng để lấy thông tin tài khoản.</DialogDescription>
+              <DialogTitle className="text-primary flex items-center gap-2">
+                {purchasedIsPreOrder ? "⏳ Đơn hàng đang chờ xử lý" : "✅ Mua hàng thành công!"}
+              </DialogTitle>
+              <DialogDescription>
+                {purchasedIsPreOrder
+                  ? ZALO_PENDING_MESSAGE
+                  : "Đơn hàng đã được tạo. Xem chi tiết đơn hàng để lấy thông tin tài khoản."}
+              </DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
               <div className="bg-muted border border-border rounded-lg p-4">
@@ -193,11 +231,26 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, produc
                 <p className="text-xs text-muted-foreground mb-1 font-semibold">Mã đơn:</p>
                 <p className="text-sm text-primary font-mono font-bold">{purchasedOrderCode}</p>
               </div>
-              <div className="bg-muted border border-border rounded-lg p-4">
-                <p className="text-xs text-muted-foreground mb-1 font-semibold">Thông tin tài khoản:</p>
-                <p className="text-sm text-muted-foreground">●●●●●●●● (đã ẩn)</p>
-                <p className="text-xs text-muted-foreground mt-1">Bấm "Xem chi tiết" để xem thông tin tài khoản đầy đủ.</p>
-              </div>
+              {purchasedIsPreOrder ? (
+                <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 space-y-1.5">
+                  <p className="text-xs font-bold text-amber-500">Hướng dẫn nhận tài khoản:</p>
+                  <p className="text-xs text-foreground">{ZALO_PENDING_MESSAGE}.</p>
+                  <a
+                    href="https://zalo.me/0987672604"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block pt-1 text-xs font-bold text-primary underline"
+                  >
+                    Mở Zalo Admin (0987672604) →
+                  </a>
+                </div>
+              ) : (
+                <div className="bg-muted border border-border rounded-lg p-4">
+                  <p className="text-xs text-muted-foreground mb-1 font-semibold">Thông tin tài khoản:</p>
+                  <p className="text-sm text-muted-foreground">●●●●●●●● (đã ẩn)</p>
+                  <p className="text-xs text-muted-foreground mt-1">Bấm "Xem chi tiết" để xem thông tin tài khoản đầy đủ.</p>
+                </div>
+              )}
             </div>
             <DialogFooter className="flex flex-col sm:flex-row gap-2">
               <Link to={`/don-hang/${purchasedOrderId}`} onClick={() => setShowAccDialog(false)} className="flex items-center justify-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity">
@@ -214,21 +267,15 @@ const ProductCard = ({ id, name, price, numericPrice, stock, description, produc
         </Dialog>
       )}
 
-      {/* ⚠️ DIALOG SỐ DƯ KHÔNG ĐỦ - GIỮA MÀN HÌNH, NỀN TRẮNG */}
       <Dialog open={showInsufficientBalance} onOpenChange={setShowInsufficientBalance}>
         <DialogContent className="sm:max-w-sm max-w-[90%] rounded-2xl p-6 text-center bg-white dark:bg-white border-0 shadow-2xl">
           <div className="flex flex-col items-center gap-4 py-4">
-            {/* Icon cảnh báo */}
             <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center">
               <AlertTriangle className="w-8 h-8 text-red-500" />
             </div>
-            
-            {/* Nội dung */}
             <DialogTitle className="text-lg font-bold text-gray-900">
               Số dư không đủ, vui lòng nạp thêm
             </DialogTitle>
-            
-            {/* Nút OK */}
             <button
               onClick={() => setShowInsufficientBalance(false)}
               className="w-full py-3 bg-blue-600 text-white rounded-xl text-base font-semibold hover:bg-blue-700 transition-colors"
