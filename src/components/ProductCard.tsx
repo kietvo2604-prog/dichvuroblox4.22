@@ -146,24 +146,24 @@ const ProductCard = ({
             {name}
           </h3>
           <div className="flex flex-wrap gap-1.5">
-            <span className={`inline-flex items-center rounded-sm px-2 py-1 text-xs font-bold text-accent-foreground ${isBoost ? "bg-accent" : stock > 0 ? "bg-accent" : "bg-destructive text-destructive-foreground"}`}>
-              {isBoost ? "Nhận đơn cày thuê" : `Kho hàng: ${stock.toLocaleString("vi-VN")}`}
-            </span>
-            {!isBoost && (
-              <span
-                className={`inline-flex items-center rounded-sm px-2 py-1 text-xs font-bold border ${
-                  isPreOrderAccount
-                    ? "bg-amber-500/15 text-amber-500 border-amber-500/30"
-                    : "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
-                }`}
-              >
-                {isPreOrderAccount ? "Chưa có sẵn" : "Có sẵn"}
-              </span>
-            )}
-            {!isBoost && stock <= 0 && (
-              <span className="inline-flex items-center rounded-sm bg-muted px-2 py-1 text-xs font-bold text-muted-foreground">Hết hàng</span>
-            )}
-          </div>
+  <span className={`inline-flex items-center rounded-sm px-2 py-1 text-xs font-bold text-accent-foreground ${isBoost ? "bg-accent" : stock > 0 ? "bg-accent" : "bg-destructive text-destructive-foreground"}`}>
+    {isBoost ? "Nhận đơn cày thuê" : `Kho hàng: ${stock.toLocaleString("vi-VN")}`}
+  </span>
+  {!isBoost && stock > 0 && (
+    <span
+      className={`inline-flex items-center rounded-sm px-2 py-1 text-xs font-bold border ${
+        isPreOrderAccount
+          ? "bg-amber-500/15 text-amber-500 border-amber-500/30"
+          : "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+      }`}
+    >
+      {isPreOrderAccount ? "Không có sẵn" : "Có sẵn"}
+    </span>
+  )}
+  {!isBoost && stock <= 0 && (
+    <span className="inline-flex items-center rounded-sm bg-muted px-2 py-1 text-xs font-bold text-muted-foreground">Hết hàng</span>
+  )}
+ </div>
           <p className="text-base font-extrabold leading-tight text-primary">{user ? price : "Đăng nhập"}</p>
           {tags.length > 0 && (
             <p className="line-clamp-1 text-xs leading-relaxed text-muted-foreground">» {tags[0]}</p>
