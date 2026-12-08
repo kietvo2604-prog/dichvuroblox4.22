@@ -1,139 +1,99 @@
-import { useState, useEffect, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useParams, Link } from "react-router-dom";
 import TopBar from "@/components/TopBar";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/contexts/AuthContext";
-import { robuxOrders, type RobuxOrder } from "@/lib/robux-orders";
-import { Loader2, AlertCircle, Search, ClipboardList, Gamepad2, Swords, Coins } from "lucide-react";
-
-type OrderType = "account" | "boost" | "robux";
-type NormalizedStatus = "pending" | "processing" | "completed" | "cancelled";
-
-type UnifiedOrder = {
-  uid: string;
-  orderType: OrderType;
-  detailPath: string | null;
-  productName: string;
-  subLabel: string;
-  price: number;
-  status: NormalizedStatus;
-  rawStatusLabel: string;
-  orderCode: string;
-  createdAt: string;
-};
-
-type RawOrder = {
-  id: string;
-  order_code: string | null;
-  product_name: string;
-  product_category: string | null;
-  price: number;
-  status: string;
-  created_at: string;
-};
+import {
+  ArrowLeft,
+  Copy,
+  Check,
+  Loader2,
+  AlertCircle,
+  Clock,
+  Lock,
+  Calendar,
+  CreditCard,
+  Package,
+  FileText,
+  Download,
+  ExternalLink,
+} from "lucide-react";
 
 const formatVND = (n: number) => n.toLocaleString("vi-VN") + "đ";
+const ZALO_PENDING_MESSAGE = "Vui lòng liên hệ zalo ad 0987672604 kèm mã đơn để được duyệt";
 
-const formatDateTime = (dateStr: string) => {
-  const d = new Date(dateStr);
-  const pad = (num: number) => String(num).padStart(2, "0");
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+type Order = Database["public"]["Tables"]["orders"]["Row"] & {
+  admin_note?: string | null;
 };
 
-const isBoostOrder = (order: RawOrder): boolean => {
-  const category = (order.product_category || "").toLowerCase();
-  const name = (order.product_name || "").toLowerCase();
-  return (
-    category.includes("cay") ||
-    category.includes("cày") ||
-    category.includes("boost") ||
-    name.startsWith("cày ") ||
-    name.includes("cày thuê") ||
-    name.includes("cày fragment")
-  );
-};
-
-const normalizeOrderStatus = (status: string): NormalizedStatus => {
-  if (status === "completed" || status === "approved") return "completed";
-  if (status === "cancelled" || status === "rejected") return "cancelled";
-  if (status === "processing") return "processing";
-  return "pending";
-};
-
-const PurchaseHistory = () => {
+const OrderDetail = () => {
+  const { id } = useParams<{ id: string }>();
   const { user, loading: authLoading } = useAuth();
-  const [items, setItems] = useState<UnifiedOrder[]>([]);
+  const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [typeTab, setTypeTab] = useState<OrderType>("account");
-  const [statusTab, setStatusTab] = useState<"all" | NormalizedStatus>("all");
-
-  const fetchAllOrders = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-
-    const [ordersRes, robuxRes] = await Promise.all([
-      supabase
-        .from("orders")
-        .select("id, order_code, product_name, product_category, price, status, created_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false }),
-      robuxOrders()
-        .select("id, roblox_username, robux_amount, rate_per_robux, total_price, buyer_user_id, status, created_at, reviewed_at, reviewed_by")
-        .eq("buyer_user_id", user.id)
-        .order("created_at", { ascending: false }),
-    ]);
-
-    const rawOrders = (ordersRes.data as RawOrder[]) || [];
-    const rawRobux = (robuxRes.data as RobuxOrder[]) || [];
-
-    const mappedOrders: UnifiedOrder[] = rawOrders.map((o) => {
-      const orderType: OrderType = isBoostOrder(o) ? "boost" : "account";
-      return {
-        uid: `order-${o.id}`,
-        orderType,
-        detailPath: `/don-hang/${o.id}`,
-        productName: o.product_name,
-        subLabel: o.product_category || (orderType === "boost" ? "Cày thuê" : "Tài khoản game"),
-        price: o.price,
-        status: normalizeOrderStatus(o.status),
-        rawStatusLabel: o.status,
-        orderCode: o.order_code || "—",
-        createdAt: o.created_at,
-      };
-    });
-
-    const mappedRobux: UnifiedOrder[] = rawRobux.map((r) => ({
-      uid: `robux-${r.id}`,
-      orderType: "robux",
-      detailPath: "/robux-auto",
-      productName: `${r.robux_amount.toLocaleString("vi-VN")} R$ — ${r.roblox_username}`,
-      subLabel: `Tỉ giá ${r.rate_per_robux.toLocaleString("vi-VN")}đ/R$`,
-      price: r.total_price,
-      status: normalizeOrderStatus(r.status),
-      rawStatusLabel: r.status,
-      orderCode: `RB-${r.id.slice(0, 8).toUpperCase()}`,
-      createdAt: r.created_at,
-    }));
-
-    const combined = [...mappedOrders, ...mappedRobux].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-
-    setItems(combined);
-    setLoading(false);
-  }, [user]);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [copiedAll, setCopiedAll] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   useEffect(() => {
-    void fetchAllOrders();
-  }, [fetchAllOrders]);
+    if (!user || !id) return;
+    const fetchOrder = async () => {
+      setLoading(true);
+      const { data } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("id", id)
+        .eq("user_id", user.id)
+        .single();
+      setOrder(data as Order | null);
+      setLoading(false);
+    };
+    void fetchOrder();
+  }, [user, id]);
 
-  if (authLoading) {
+  const handleCopy = async (text: string, index?: number) => {
+    await navigator.clipboard.writeText(text);
+    if (index !== undefined) {
+      setCopiedIndex(index);
+      setTimeout(() => setCopiedIndex(null), 2000);
+    } else {
+      setCopiedAll(true);
+      setTimeout(() => setCopiedAll(false), 2000);
+    }
+  };
+
+  const handleCopyOrderCode = async (code: string) => {
+    await navigator.clipboard.writeText(code);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2000);
+  };
+
+  const handleDownloadFile = (type: "txt" | "csv", content: string, orderCode: string) => {
+    const fileContent =
+      type === "csv"
+        ? "STT,Thong_tin_tai_khoan\n" +
+          content
+            .split("\n")
+            .filter((l) => l.trim())
+            .map((line, idx) => `${idx + 1},"${line.replace(/"/g, '""')}"`)
+            .join("\n")
+        : content;
+    const blob = new Blob([fileContent], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${orderCode || "tai-khoan"}.${type}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  if (authLoading || loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-[#00a2e8]" />
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -141,11 +101,12 @@ const PurchaseHistory = () => {
   if (!user) {
     return (
       <div className="min-h-screen bg-background">
-        <TopBar /><Header />
+        <TopBar />
+        <Header />
         <main className="container mx-auto px-4 py-16 text-center">
           <AlertCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-muted-foreground mb-4">Vui lòng đăng nhập để xem lịch sử mua hàng.</p>
-          <a href="/dang-nhap" className="inline-block px-6 py-3 bg-[#00a2e8] text-white font-semibold rounded-lg text-sm hover:bg-[#008cc8] transition-colors">
+          <p className="text-muted-foreground mb-4">Vui lòng đăng nhập.</p>
+          <a href="/dang-nhap" className="inline-block px-6 py-3 gradient-primary text-primary-foreground font-semibold rounded-lg text-sm">
             Đăng nhập
           </a>
         </main>
@@ -154,228 +115,280 @@ const PurchaseHistory = () => {
     );
   }
 
-  const byType = items.filter((item) => item.orderType === typeTab);
-  const countByType = (t: OrderType) => items.filter((item) => item.orderType === t).length;
-  const countByStatus = (status: NormalizedStatus) => byType.filter((item) => item.status === status).length;
-
-  let filtered = byType;
-  if (statusTab !== "all") {
-    filtered = filtered.filter((item) => item.status === statusTab);
-  }
-  if (searchQuery.trim()) {
-    const q = searchQuery.toLowerCase();
-    filtered = filtered.filter(
-      (item) =>
-        item.orderCode.toLowerCase().includes(q) ||
-        item.productName.toLowerCase().includes(q)
+  if (!order) {
+    return (
+      <div className="min-h-screen bg-background">
+        <TopBar />
+        <Header />
+        <main className="container mx-auto px-4 py-16 text-center">
+          <AlertCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+          <p className="text-muted-foreground mb-4">Không tìm thấy đơn hàng.</p>
+          <Link to="/lich-su-mua" className="inline-block px-6 py-3 gradient-primary text-primary-foreground font-semibold rounded-lg text-sm">
+            Quay lại lịch sử
+          </Link>
+        </main>
+        <Footer />
+      </div>
     );
   }
 
-  const typeTabs: { id: OrderType; label: string; icon: typeof Gamepad2; count: number }[] = [
-    { id: "account", label: "Đơn tài khoản", icon: Gamepad2, count: countByType("account") },
-    { id: "boost", label: "Đơn cày thuê", icon: Swords, count: countByType("boost") },
-    { id: "robux", label: "Đơn Robux", icon: Coins, count: countByType("robux") },
-  ];
+  const displayOrderCode = order.order_code || order.id.slice(0, 10).toUpperCase();
+  const accountInfo = order.account_info || "";
+  const lines = accountInfo.split("\n").filter((l: string) => l.trim());
+  const quantity = lines.length || 1;
+  const isPending = order.status === "pending";
+  const isProcessing = order.status === "processing";
+  const isCancelled = order.status === "cancelled";
+  const isCompleted = order.status === "completed";
 
   return (
-    <div className="min-h-screen bg-[#f4f6f9]">
+    <div className="min-h-screen bg-background">
       <TopBar />
       <Header />
 
-      <main className="container mx-auto px-4 py-8 max-w-6xl">
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      <main className="container mx-auto px-4 py-6 max-w-3xl space-y-5">
+        {/* Quay lại */}
+        <Link
+          to="/lich-su-mua"
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors group"
+        >
+          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+          Quay lại danh sách
+        </Link>
 
-          {/* Header */}
-          <div className="p-5 border-b border-gray-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-[#00a2e8] text-white rounded-lg">
-                <ClipboardList className="w-6 h-6" />
+        {/* Card chính */}
+        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-lg">
+          {/* Header - Mã đơn hàng */}
+          <div className="bg-gradient-to-r from-primary/10 to-secondary/10 px-6 py-5 border-b border-border">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
+                  <FileText className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <h1 className="font-bold text-lg text-foreground">Chi tiết đơn hàng</h1>
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    <span className="font-mono font-semibold text-foreground">#{displayOrderCode}</span>
+                    <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+                    <span className="flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />
+                      {new Date(order.created_at).toLocaleDateString("vi-VN")}
+                    </span>
+                    <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {new Date(order.created_at).toLocaleTimeString("vi-VN")}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div>
-                <h1 className="text-lg font-bold text-gray-800 uppercase tracking-wide">Đơn hàng của tôi</h1>
-                <p className="text-xs text-gray-500 mt-0.5">Tổng cộng {items.length} đơn hàng</p>
-              </div>
-            </div>
 
-            {/* Ô tìm kiếm */}
-            <div className="flex items-center w-full md:w-auto">
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm mã đơn hàng, tên sản phẩm..."
-                className="bg-gray-50 border border-gray-300 rounded-l-lg px-4 py-2 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-[#00a2e8] focus:bg-white w-full md:w-64 transition-all"
-              />
-              <button
-                type="button"
-                onClick={() => void fetchAllOrders()}
-                className="bg-[#00a2e8] text-white px-5 py-2 rounded-r-lg text-sm font-semibold hover:bg-[#008cc8] transition-colors flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Search className="w-4 h-4" /> Tìm kiếm
-              </button>
-            </div>
-          </div>
-
-          {/* 3 Loại đơn chính: Đơn tài khoản | Đơn cày thuê | Đơn Robux */}
-          <div className="px-5 pt-4 pb-3 bg-white border-b border-gray-100 flex flex-wrap gap-2">
-            {typeTabs.map((t) => {
-              const Icon = t.icon;
-              const active = typeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    setTypeTab(t.id);
-                    setStatusTab("all");
-                  }}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border ${
-                    active
-                      ? "bg-[#00a2e8] text-white border-[#00a2e8] shadow-sm"
-                      : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{t.label}</span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] ${
-                      active ? "bg-white/20 text-white" : "bg-white text-gray-600 border border-gray-200"
-                    }`}
-                  >
-                    {t.count}
+              {isCompleted && (
+                <div className="px-3 py-1 rounded-full bg-green-500/10 border border-green-500/30">
+                  <span className="text-xs font-semibold text-green-500 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                    Hoàn thành
                   </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Hàng Tabs Trạng thái theo loại đơn đang chọn */}
-          <div className="px-5 py-3 bg-gray-50/60 border-b border-gray-100 flex flex-wrap gap-2">
-            {[
-              { id: "all" as const, label: "Tất cả", count: byType.length },
-              { id: "pending" as const, label: "Chờ xử lý", count: countByStatus("pending") },
-              { id: "processing" as const, label: "Đang xử lý", count: countByStatus("processing") },
-              { id: "completed" as const, label: "Hoàn thành", count: countByStatus("completed") },
-              { id: "cancelled" as const, label: "Đã hủy", count: countByStatus("cancelled") },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusTab(tab.id)}
-                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 border ${
-                  statusTab === tab.id
-                    ? "bg-slate-800 text-white border-slate-800 shadow-sm"
-                    : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
-                }`}
-              >
-                {tab.label}
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                    statusTab === tab.id ? "bg-white/20 text-white" : "bg-gray-100 text-gray-500"
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* Bảng danh sách đơn hàng */}
-          {loading ? (
-            <div className="flex justify-center py-16">
-              <Loader2 className="w-8 h-8 animate-spin text-[#00a2e8]" />
+                </div>
+              )}
+              {isPending && (
+                <div className="px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30">
+                  <span className="text-xs font-semibold text-amber-500 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                    Chờ xử lý
+                  </span>
+                </div>
+              )}
+              {isProcessing && (
+                <div className="px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30">
+                  <span className="text-xs font-semibold text-blue-500 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                    Đang xử lý
+                  </span>
+                </div>
+              )}
+              {isCancelled && (
+                <div className="px-3 py-1 rounded-full bg-destructive/10 border border-destructive/30">
+                  <span className="text-xs font-semibold text-destructive flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-destructive" />
+                    Đã hủy
+                  </span>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-[#00a2e8] text-white text-xs font-bold uppercase tracking-wider">
-                    <th className="text-center px-4 py-3.5 border-r border-[#008cc8] w-28">Chi tiết</th>
-                    <th className="text-left px-5 py-3.5 border-r border-[#008cc8]">Sản phẩm</th>
-                    <th className="text-left px-5 py-3.5 border-r border-[#008cc8] w-32">Giá</th>
-                    <th className="text-left px-5 py-3.5 border-r border-[#008cc8] w-36">Trạng thái</th>
-                    <th className="text-left px-5 py-3.5 border-r border-[#008cc8] w-44">Mã đơn hàng</th>
-                    <th className="text-left px-5 py-3.5 w-48">Thời gian mua</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {filtered.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="text-center py-12 text-gray-400 bg-white">
-                        Không tìm thấy lịch sử đơn hàng nào.
-                      </td>
-                    </tr>
-                  ) : (
-                    filtered.map((item) => (
-                      <tr key={item.uid} className="hover:bg-gray-50/80 transition-colors bg-white">
-                        <td className="px-4 py-4 text-center border-r border-gray-100">
-                          {item.detailPath ? (
-                            <Link
-                              to={item.detailPath}
-                              className="text-[#00a2e8] hover:text-[#008cc8] hover:underline font-bold text-xs"
-                            >
-                              {item.orderType === "robux" ? "Trang Robux" : "Xem chi tiết"}
-                            </Link>
+          </div>
+
+          {/* Nội dung */}
+          <div className="p-6 space-y-6">
+            {/* Thông báo chờ duyệt Zalo nếu đơn đang Chờ xử lý */}
+            {isPending && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <Clock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-amber-500">Đơn hàng đang chờ duyệt</p>
+                    <p className="text-sm text-foreground">
+                      {order.admin_note || ZALO_PENDING_MESSAGE}.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyOrderCode(displayOrderCode)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-background border border-border text-xs font-semibold text-foreground hover:border-primary/40 transition-colors"
+                  >
+                    {copiedCode ? <Check className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5 text-muted-foreground" />}
+                    {copiedCode ? "Đã sao chép mã đơn!" : `Sao chép mã đơn: ${displayOrderCode}`}
+                  </button>
+                  <a
+                    href="https://zalo.me/0987672604"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg gradient-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Liên hệ Zalo Admin (0987672604)
+                  </a>
+                </div>
+              </div>
+            )}
+
+            {/* Thông tin sản phẩm */}
+            <div className="space-y-3">
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                <Package className="w-4 h-4" />
+                Thông tin sản phẩm
+              </h2>
+              <div className="bg-muted/30 rounded-xl p-4 border border-border">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-semibold text-foreground text-base">{order.product_name}</p>
+                    <p className="text-sm text-muted-foreground mt-0.5">
+                      {order.product_category}
+                    </p>
+                    <div className="flex items-center gap-2 mt-2">
+                      {isPending ? (
+                        <span className="text-xs bg-amber-500/15 text-amber-500 px-2.5 py-0.5 rounded-full font-medium">
+                          ⏳ Chờ xử lý (liên hệ Zalo duyệt)
+                        </span>
+                      ) : isCancelled ? (
+                        <span className="text-xs bg-destructive/15 text-destructive px-2.5 py-0.5 rounded-full font-medium">
+                          ✕ Đơn đã hủy
+                        </span>
+                      ) : (
+                        <span className="text-xs bg-green-500/10 text-green-500 px-2.5 py-0.5 rounded-full font-medium">
+                          ✓ Giao ngay
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-sm text-muted-foreground">Số lượng</p>
+                    <p className="font-bold text-lg text-foreground">x{quantity}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Thông tin thanh toán */}
+            <div className="space-y-3">
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                <CreditCard className="w-4 h-4" />
+                Thông tin thanh toán
+              </h2>
+              <div className="bg-muted/30 rounded-xl p-4 border border-border">
+                <div className="flex justify-between py-1.5">
+                  <span className="text-sm text-muted-foreground">Giá gốc</span>
+                  <span className="text-sm text-foreground">{formatVND(order.price)}</span>
+                </div>
+                <div className="flex justify-between py-1.5 border-t border-border/50">
+                  <span className="text-sm font-semibold text-foreground">Tổng thanh toán</span>
+                  <span className="text-lg font-bold text-primary">{formatVND(order.price)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Thông tin tài khoản */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                  <Lock className="w-4 h-4" />
+                  Thông tin tài khoản
+                </h2>
+                <span className="text-xs text-muted-foreground">{quantity} tài khoản</span>
+              </div>
+
+              {accountInfo ? (
+                <div className="bg-muted/30 rounded-xl p-4 border border-border space-y-3">
+                  <div className="space-y-2">
+                    {lines.map((line: string, i: number) => (
+                      <div
+                        key={i}
+                        className="bg-background/80 border border-border rounded-lg p-3 flex items-start justify-between gap-3 hover:border-primary/30 transition-colors"
+                      >
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <span className="text-xs font-bold text-primary shrink-0 w-6 pt-0.5">
+                            #{i + 1}
+                          </span>
+                          <span className="text-sm font-mono leading-relaxed text-foreground whitespace-pre-wrap [overflow-wrap:anywhere] min-w-0 flex-1">
+                            {line}
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => handleCopy(line, i)}
+                          className="inline-flex size-10 items-center justify-center rounded-md hover:bg-primary/10 transition-colors shrink-0"
+                          aria-label={`Sao chép thông tin tài khoản ${i + 1}`}
+                          title="Sao chép"
+                        >
+                          {copiedIndex === i ? (
+                            <Check className="w-4 h-4 text-primary" />
                           ) : (
-                            <span className="text-xs text-gray-400">—</span>
+                            <Copy className="w-4 h-4 text-muted-foreground hover:text-primary transition-colors" />
                           )}
-                        </td>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
 
-                        <td className="px-5 py-4 border-r border-gray-100 text-gray-800 font-medium">
-                          <div className="flex justify-between items-center gap-2">
-                            <div className="min-w-0">
-                              <div className="truncate max-w-[320px]" title={item.productName}>
-                                {item.productName}
-                              </div>
-                              <div className="text-[11px] text-gray-400">{item.subLabel}</div>
-                            </div>
-                            <span className="text-xs text-[#00a2e8] font-bold bg-[#e6f6fd] px-2 py-0.5 rounded border border-[#bce4f7] shrink-0">
-                              x1
-                            </span>
-                          </div>
-                        </td>
-
-                        <td className="px-5 py-4 border-r border-gray-100 font-bold text-gray-900">
-                          {formatVND(item.price)}
-                        </td>
-
-                        <td className="px-5 py-4 border-r border-gray-100">
-                          {item.status === "completed" && (
-                            <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 font-bold">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Hoàn thành
-                            </span>
-                          )}
-                          {item.status === "pending" && (
-                            <span className="inline-flex items-center gap-1.5 text-xs text-amber-500 font-bold">
-                              <span className="w-2 h-2 rounded-full bg-amber-500"></span> Chờ xử lý
-                            </span>
-                          )}
-                          {item.status === "processing" && (
-                            <span className="inline-flex items-center gap-1.5 text-xs text-blue-500 font-bold">
-                              <span className="w-2 h-2 rounded-full bg-blue-500"></span> Đang xử lý
-                            </span>
-                          )}
-                          {item.status === "cancelled" && (
-                            <span className="inline-flex items-center gap-1.5 text-xs text-red-500 font-bold">
-                              <span className="w-2 h-2 rounded-full bg-red-500"></span> Đã hủy
-                            </span>
-                          )}
-                        </td>
-
-                        <td className="px-5 py-4 border-r border-gray-100 font-mono text-xs text-gray-600 font-semibold">
-                          {item.orderCode}
-                        </td>
-
-                        <td className="px-5 py-4 text-xs text-gray-500 font-medium">
-                          {formatDateTime(item.createdAt)}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-border/50">
+                    <button
+                      onClick={() => handleCopy(accountInfo)}
+                      className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                    >
+                      {copiedAll ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                      {copiedAll ? "Đã sao chép tất cả!" : "Sao chép tất cả"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadFile("txt", accountInfo, displayOrderCode)}
+                      className="flex items-center gap-2 px-4 py-2 bg-muted text-foreground rounded-lg text-sm font-semibold hover:bg-border transition-colors"
+                    >
+                      <Download className="w-4 h-4" />
+                      Xuất TXT
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadFile("csv", accountInfo, displayOrderCode)}
+                      className="flex items-center gap-2 px-4 py-2 bg-muted text-foreground rounded-lg text-sm font-semibold hover:bg-border transition-colors"
+                    >
+                      <Download className="w-4 h-4" />
+                      Xuất CSV
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-muted/30 rounded-xl p-6 text-center border border-border space-y-2">
+                  <AlertCircle className="w-8 h-8 text-amber-500 mx-auto" />
+                  <p className="text-sm font-medium text-foreground">Chưa có thông tin tài khoản</p>
+                  <p className="text-xs text-muted-foreground">
+                    {isPending
+                      ? `${order.admin_note || ZALO_PENDING_MESSAGE} (Mã đơn: ${displayOrderCode}).`
+                      : "Vui lòng liên hệ admin để được hỗ trợ."}
+                  </p>
+                </div>
+              )}
             </div>
-          )}
-
+          </div>
         </div>
       </main>
 
@@ -384,4 +397,4 @@ const PurchaseHistory = () => {
   );
 };
 
-export default PurchaseHistory;
+export default OrderDetail;
