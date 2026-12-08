@@ -388,24 +388,24 @@ const ProductDetail = () => {
                     <h1 className="font-display text-xl sm:text-2xl font-extrabold text-foreground leading-tight">{product.name}</h1>
 
                     <div className="flex flex-wrap gap-2">
-                      <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-fuchsia-600 text-white text-xs font-bold shadow-sm">
-                        Kho hàng: <span className="ml-1 font-extrabold">{product.product_type === "boost" ? "∞" : product.stock.toLocaleString("vi-VN")}</span>
-                      </span>
-                      <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-teal-500 text-white text-xs font-bold shadow-sm">
-                        Đã bán: <span className="ml-1 font-extrabold">{soldCount}</span>
-                      </span>
-                      <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-muted text-foreground text-xs font-bold border border-border">
-                        {product.category}
-                      </span>
-                      {product.product_type !== "boost" && (
-                        <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${isPreOrderAccount ? "bg-amber-500/15 text-amber-500 border-amber-500/30" : "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"}`}>
-                          {isPreOrderAccount ? "Chưa có sẵn" : "Có sẵn"}
-                        </span>
-                      )}
-                      <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${product.product_type === "boost" ? "bg-accent/10 text-accent border-accent/30" : product.stock > 0 ? "bg-primary/10 text-primary border-primary/30" : "bg-destructive/10 text-destructive border-destructive/30"}`}>
-                        {product.product_type === "boost" ? "Nhận đơn cày thuê" : product.stock > 0 ? "Còn hàng" : "Hết hàng"}
-                      </span>
-                    </div>
+  <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-fuchsia-600 text-white text-xs font-bold shadow-sm">
+    Kho hàng: <span className="ml-1 font-extrabold">{product.product_type === "boost" ? "∞" : product.stock.toLocaleString("vi-VN")}</span>
+  </span>
+  <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-teal-500 text-white text-xs font-bold shadow-sm">
+    Đã bán: <span className="ml-1 font-extrabold">{soldCount}</span>
+  </span>
+  <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-muted text-foreground text-xs font-bold border border-border">
+    {product.category}
+  </span>
+  {product.product_type !== "boost" && product.stock > 0 && (
+    <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${isPreOrderAccount ? "bg-amber-500/15 text-amber-500 border-amber-500/30" : "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"}`}>
+      {isPreOrderAccount ? "Không có sẵn" : "Có sẵn"}
+    </span>
+  )}
+  <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${product.product_type === "boost" ? "bg-accent/10 text-accent border-accent/30" : product.stock > 0 ? "bg-primary/10 text-primary border-primary/30" : "bg-destructive/10 text-destructive border-destructive/30"}`}>
+    {product.product_type === "boost" ? "Nhận đơn cày thuê" : product.stock > 0 ? "Còn hàng" : "Hết hàng"}
+  </span>
+</div>
 
                     {isPreOrderAccount && (
                       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-foreground">
