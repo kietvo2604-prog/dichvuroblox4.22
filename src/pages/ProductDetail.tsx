@@ -1,22 +1,21 @@
 import { useState, useEffect, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import TopBar from "@/components/TopBar";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AccountSidebar from "@/components/AccountSidebar";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { ArrowLeft, Package, ShoppingCart, Loader2, AlertCircle, Clock, Pencil, Save, X, ImagePlus, CheckCircle2, ImageOff } from "lucide-react";
+import { ArrowLeft, ShoppingCart, Loader2, AlertCircle, Clock, Pencil, Save, X, ImagePlus, CheckCircle2, ImageOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import PurchaseConfirmDialog from "@/components/PurchaseConfirmDialog";
 import BoostPurchaseDialog from "@/components/BoostPurchaseDialog";
-import { useNavigate } from "react-router-dom";
 
 const formatVND = (n: number) => n.toLocaleString("vi-VN") + "đ";
 
 const IMAGE_URL_REGEX = /https?:\/\/[^\s]+\.(?:png|jpg|jpeg|gif|webp|svg)(?:\?[^\s]*)?/gi;
+const ZALO_PENDING_MESSAGE = "Vui lòng liên hệ zalo ad 0987672604 kèm mã đơn để được duyệt";
 
-// Big image with skeleton + graceful error
 const ProductImage = ({ src, alt }: { src?: string | null; alt: string }) => {
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
@@ -50,7 +49,6 @@ const ProductImage = ({ src, alt }: { src?: string | null; alt: string }) => {
 };
 
 const DescriptionWithImages = ({ text }: { text: string }) => {
-  // Split text into image URLs vs text lines while preserving order
   const tokens: Array<{ type: "text" | "image"; value: string }> = [];
   let lastIndex = 0;
   const regex = new RegExp(IMAGE_URL_REGEX.source, "gi");
@@ -106,7 +104,9 @@ const ProductDetail = () => {
   const [activeImage, setActiveImage] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  // Build gallery from image_url + any image URLs in description
+  const isPreOrderAccount =
+    product?.product_type !== "boost" && product?.account_availability === "pre_order";
+
   const gallery = useMemo<string[]>(() => {
     if (!product) return [];
     const urls: string[] = [];
@@ -121,13 +121,10 @@ const ProductDetail = () => {
     setActiveImage(gallery[0] || null);
   }, [gallery]);
 
-  // Description text without image URLs (they're shown in the gallery)
   const descriptionText = useMemo(() => {
     if (!product?.description) return "";
     return product.description.replace(IMAGE_URL_REGEX, "").replace(/\n{2,}/g, "\n").trim();
   }, [product]);
-
-
 
   useEffect(() => {
     const fetchProduct = async () => {
@@ -161,6 +158,7 @@ const ProductDetail = () => {
       stock: editForm.stock,
       category: editForm.category,
       account_info: editForm.account_info,
+      account_availability: editForm.account_availability ?? "ready",
     }).eq("id", product.id);
     setSaving(false);
     if (error) {
@@ -196,6 +194,20 @@ const ProductDetail = () => {
     if (!result.success) {
       setBuying(false);
       toast({ title: "❌ " + result.error, variant: "destructive" });
+      return;
+    }
+
+    if (isPreOrderAccount && result.order_id) {
+      await supabase
+        .from("orders")
+        .update({ status: "pending", admin_note: ZALO_PENDING_MESSAGE } as any)
+        .eq("id", result.order_id);
+      setBuying(false);
+      toast({
+        title: "⏳ Đơn đang chờ xử lý",
+        description: `${ZALO_PENDING_MESSAGE} (Mã: ${result.order_code || result.order_id})`,
+      });
+      window.location.href = `/don-hang/${result.order_id}`;
       return;
     }
 
@@ -255,185 +267,202 @@ const ProductDetail = () => {
 
           <div className="flex-1 min-w-0 w-full max-w-3xl">
             <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-lg animate-slide-up">
-          {isAdmin && !editing && (
-            <div className="flex justify-end px-6 pt-4">
-              <button onClick={() => setEditing(true)} className="p-1.5 rounded-lg bg-muted hover:bg-border transition-colors" title="Chỉnh sửa">
-                <Pencil className="w-4 h-4 text-foreground" />
-              </button>
-            </div>
-          )}
+              {isAdmin && !editing && (
+                <div className="flex justify-end px-6 pt-4">
+                  <button onClick={() => setEditing(true)} className="p-1.5 rounded-lg bg-muted hover:bg-border transition-colors" title="Chỉnh sửa">
+                    <Pencil className="w-4 h-4 text-foreground" />
+                  </button>
+                </div>
+              )}
 
-          <div className="p-6 space-y-5">
-            {editing ? (
-              <div className="space-y-4">
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground mb-1 block">Tên sản phẩm</label>
-                  <input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                    className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all" />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-semibold text-muted-foreground mb-1 block">Giá (VNĐ)</label>
-                    <input type="number" value={editForm.price} onChange={(e) => setEditForm({ ...editForm, price: Number(e.target.value) })}
-                      className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all" />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-muted-foreground mb-1 block">Kho hàng</label>
-                    <input type="number" value={editForm.stock} onChange={(e) => setEditForm({ ...editForm, stock: Number(e.target.value) })}
-                      className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all" />
-                  </div>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground mb-1 block">Danh mục</label>
-                  <select value={editForm.category} onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
-                    className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all">
-                    {["Blox Fruits", "Random", "Robux", "Gamepass", "Khác"].map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground mb-1 block">Mô tả</label>
-                  <textarea value={editForm.description || ""} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                    onPaste={(e) => {
-                      const text = e.clipboardData.getData('text');
-                      if (text && IMAGE_URL_REGEX.test(text)) {
-                        e.preventDefault();
-                        const textarea = e.target as HTMLTextAreaElement;
-                        const start = textarea.selectionStart;
-                        const end = textarea.selectionEnd;
-                        const current = editForm.description || "";
-                        const newVal = current.substring(0, start) + text + current.substring(end);
-                        setEditForm({ ...editForm, description: newVal });
-                      }
-                    }}
-                    rows={3} className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all resize-none" />
-                  <div className="flex items-center gap-2 mt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const url = prompt("Nhập link ảnh (URL):");
-                        if (url && url.trim()) {
-                          const current = editForm.description || "";
-                          setEditForm({ ...editForm, description: current + (current ? "\n" : "") + url.trim() });
-                        }
-                      }}
-                      className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors"
-                    >
-                      <ImagePlus className="w-3 h-3" /> Chèn link ảnh
-                    </button>
-                    <span className="text-xs text-muted-foreground">Paste link ảnh trực tiếp vào mô tả</span>
-                  </div>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground mb-1 block">Thông tin tài khoản (Tk:Mk)</label>
-                  <textarea value={editForm.account_info || ""} onChange={(e) => setEditForm({ ...editForm, account_info: e.target.value })}
-                    rows={3} placeholder="VD: username:password" className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm font-mono focus:outline-none focus:border-primary transition-all resize-none" />
-                </div>
-                <div className="flex gap-2">
-                  <button onClick={handleSaveEdit} disabled={saving} className="flex items-center gap-2 px-5 py-2.5 gradient-primary text-primary-foreground rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50">
-                    <Save className="w-4 h-4" /> {saving ? "Đang lưu..." : "Lưu thay đổi"}
-                  </button>
-                  <button onClick={() => { setEditing(false); setEditForm(product); }} className="px-5 py-2.5 bg-muted text-muted-foreground rounded-lg text-sm font-semibold hover:bg-border transition-colors">
-                    <X className="w-4 h-4 inline mr-1" /> Huỷ
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                {/* Gallery */}
-                <div className="space-y-3">
-                  <ProductImage src={activeImage} alt={product.name} />
-                  {gallery.length > 1 && (
-                    <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 snap-x">
-                      {gallery.map((url) => {
-                        const active = url === activeImage;
-                        return (
-                          <button
-                            key={url}
-                            type="button"
-                            onClick={() => setActiveImage(url)}
-                            className={`relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 transition-all snap-start bg-muted ${active ? "border-primary shadow-[0_0_0_2px_hsl(var(--primary)/0.25)]" : "border-border hover:border-primary/60 opacity-80 hover:opacity-100"}`}
-                          >
-                            <img src={url} alt="thumb" loading="lazy" className="w-full h-full object-contain" />
-                          </button>
-                        );
-                      })}
+              <div className="p-6 space-y-5">
+                {editing ? (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">Tên sản phẩm</label>
+                      <input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                        className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all" />
                     </div>
-                  )}
-                </div>
-
-                {/* Title */}
-                <h1 className="font-display text-xl sm:text-2xl font-extrabold text-foreground leading-tight">{product.name}</h1>
-
-                {/* Info pills */}
-                <div className="flex flex-wrap gap-2">
-                  <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-fuchsia-600 text-white text-xs font-bold shadow-sm">
-                    Kho hàng: <span className="ml-1 font-extrabold">{product.product_type === "boost" ? "∞" : product.stock.toLocaleString("vi-VN")}</span>
-                  </span>
-                  <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-teal-500 text-white text-xs font-bold shadow-sm">
-                    Đã bán: <span className="ml-1 font-extrabold">{soldCount}</span>
-                  </span>
-                  <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-muted text-foreground text-xs font-bold border border-border">
-                    {product.category}
-                  </span>
-                  <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${product.product_type === "boost" ? "bg-accent/10 text-accent border-accent/30" : product.stock > 0 ? "bg-primary/10 text-primary border-primary/30" : "bg-destructive/10 text-destructive border-destructive/30"}`}>
-                    {product.product_type === "boost" ? "Nhận đơn cày thuê" : product.stock > 0 ? "Còn hàng" : "Hết hàng"}
-                  </span>
-                </div>
-
-                {/* Price */}
-                {user ? (
-                  <div className="text-2xl sm:text-3xl font-extrabold text-primary">{formatVND(product.price)}</div>
-                ) : (
-                  <Link to="/dang-nhap" className="inline-block text-base text-primary hover:underline italic">Đăng nhập để xem giá</Link>
-                )}
-
-                {/* Description (text only — images shown in gallery above) */}
-                {descriptionText && (
-                  <div className="pt-2">
-                    <DescriptionWithImages text={descriptionText} />
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground mb-1 block">Giá (VNĐ)</label>
+                        <input type="number" value={editForm.price} onChange={(e) => setEditForm({ ...editForm, price: Number(e.target.value) })}
+                          className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all" />
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground mb-1 block">Kho hàng</label>
+                        <input type="number" value={editForm.stock} onChange={(e) => setEditForm({ ...editForm, stock: Number(e.target.value) })}
+                          className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all" />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">Danh mục</label>
+                      <select value={editForm.category} onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
+                        className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all">
+                        {["Blox Fruits", "Random", "Robux", "Gamepass", "Khác"].map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </div>
+                    {editForm.product_type !== "boost" && (
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground mb-1 block">Tình trạng kho tài khoản</label>
+                        <select
+                          value={editForm.account_availability || "ready"}
+                          onChange={(e) => setEditForm({ ...editForm, account_availability: e.target.value })}
+                          className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all"
+                        >
+                          <option value="ready">Tài khoản có sẵn</option>
+                          <option value="pre_order">Tài khoản chưa có sẵn</option>
+                        </select>
+                      </div>
+                    )}
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">Mô tả</label>
+                      <textarea value={editForm.description || ""} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                        onPaste={(e) => {
+                          const text = e.clipboardData.getData("text");
+                          if (text && IMAGE_URL_REGEX.test(text)) {
+                            e.preventDefault();
+                            const textarea = e.target as HTMLTextAreaElement;
+                            const start = textarea.selectionStart;
+                            const end = textarea.selectionEnd;
+                            const current = editForm.description || "";
+                            const newVal = current.substring(0, start) + text + current.substring(end);
+                            setEditForm({ ...editForm, description: newVal });
+                          }
+                        }}
+                        rows={3} className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all resize-none" />
+                      <div className="flex items-center gap-2 mt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = prompt("Nhập link ảnh (URL):");
+                            if (url && url.trim()) {
+                              const current = editForm.description || "";
+                              setEditForm({ ...editForm, description: current + (current ? "\n" : "") + url.trim() });
+                            }
+                          }}
+                          className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors"
+                        >
+                          <ImagePlus className="w-3 h-3" /> Chèn link ảnh
+                        </button>
+                        <span className="text-xs text-muted-foreground">Paste link ảnh trực tiếp vào mô tả</span>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">Thông tin tài khoản (Tk:Mk)</label>
+                      <textarea value={editForm.account_info || ""} onChange={(e) => setEditForm({ ...editForm, account_info: e.target.value })}
+                        rows={3} placeholder="VD: username:password" className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm font-mono focus:outline-none focus:border-primary transition-all resize-none" />
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={handleSaveEdit} disabled={saving} className="flex items-center gap-2 px-5 py-2.5 gradient-primary text-primary-foreground rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50">
+                        <Save className="w-4 h-4" /> {saving ? "Đang lưu..." : "Lưu thay đổi"}
+                      </button>
+                      <button onClick={() => { setEditing(false); setEditForm(product); }} className="px-5 py-2.5 bg-muted text-muted-foreground rounded-lg text-sm font-semibold hover:bg-border transition-colors">
+                        <X className="w-4 h-4 inline mr-1" /> Huỷ
+                      </button>
+                    </div>
                   </div>
-                )}
+                ) : (
+                  <>
+                    <div className="space-y-3">
+                      <ProductImage src={activeImage} alt={product.name} />
+                      {gallery.length > 1 && (
+                        <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 snap-x">
+                          {gallery.map((url) => {
+                            const active = url === activeImage;
+                            return (
+                              <button
+                                key={url}
+                                type="button"
+                                onClick={() => setActiveImage(url)}
+                                className={`relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 transition-all snap-start bg-muted ${active ? "border-primary shadow-[0_0_0_2px_hsl(var(--primary)/0.25)]" : "border-border hover:border-primary/60 opacity-80 hover:opacity-100"}`}
+                              >
+                                <img src={url} alt="thumb" loading="lazy" className="w-full h-full object-contain" />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
 
+                    <h1 className="font-display text-xl sm:text-2xl font-extrabold text-foreground leading-tight">{product.name}</h1>
 
-                {product.created_at && (
-                  <p className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> Ngày đăng: {new Date(product.created_at).toLocaleString("vi-VN")}
-                  </p>
-                )}
+                    <div className="flex flex-wrap gap-2">
+                      <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-fuchsia-600 text-white text-xs font-bold shadow-sm">
+                        Kho hàng: <span className="ml-1 font-extrabold">{product.product_type === "boost" ? "∞" : product.stock.toLocaleString("vi-VN")}</span>
+                      </span>
+                      <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-teal-500 text-white text-xs font-bold shadow-sm">
+                        Đã bán: <span className="ml-1 font-extrabold">{soldCount}</span>
+                      </span>
+                      <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-muted text-foreground text-xs font-bold border border-border">
+                        {product.category}
+                      </span>
+                      {product.product_type !== "boost" && (
+                        <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${isPreOrderAccount ? "bg-amber-500/15 text-amber-500 border-amber-500/30" : "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"}`}>
+                          {isPreOrderAccount ? "Chưa có sẵn" : "Có sẵn"}
+                        </span>
+                      )}
+                      <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${product.product_type === "boost" ? "bg-accent/10 text-accent border-accent/30" : product.stock > 0 ? "bg-primary/10 text-primary border-primary/30" : "bg-destructive/10 text-destructive border-destructive/30"}`}>
+                        {product.product_type === "boost" ? "Nhận đơn cày thuê" : product.stock > 0 ? "Còn hàng" : "Hết hàng"}
+                      </span>
+                    </div>
 
-                {/* Actions */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                  {user ? (
-                    product.product_type === "boost" ? (
-                      <button
-                        onClick={() => setShowBoost(true)}
-                        disabled={buying}
-                        className="w-full py-3 gradient-primary text-primary-foreground rounded-xl text-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 shadow-md"
-                      >
-                        <ShoppingCart className="w-5 h-5" /> ĐẶT CÀY THUÊ
-                      </button>
+                    {isPreOrderAccount && (
+                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-foreground">
+                        <b>Tài khoản chưa có sẵn:</b> {ZALO_PENDING_MESSAGE}.
+                      </div>
+                    )}
+
+                    {user ? (
+                      <div className="text-2xl sm:text-3xl font-extrabold text-primary">{formatVND(product.price)}</div>
                     ) : (
-                      <button
-                        onClick={() => setShowConfirm(true)}
-                        disabled={buying || product.stock <= 0}
-                        className="w-full py-3 gradient-primary text-primary-foreground rounded-xl text-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 shadow-md"
-                      >
-                        <ShoppingCart className="w-5 h-5" />
-                        {product.stock <= 0 ? "HẾT HÀNG" : "MUA NGAY"}
-                      </button>
-                    )
-                  ) : (
-                    <Link to="/dang-nhap" className="w-full py-3 gradient-primary text-primary-foreground rounded-xl text-sm font-bold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 shadow-md">
-                      <ShoppingCart className="w-5 h-5" /> ĐĂNG NHẬP ĐỂ MUA
-                    </Link>
-                  )}
-                  <Link to="/" className="w-full py-3 bg-muted text-foreground rounded-xl text-sm font-bold hover:bg-border transition-colors flex items-center justify-center gap-2 border border-border">
-                    <ArrowLeft className="w-5 h-5" /> QUAY LẠI
-                  </Link>
-                </div>
-              </>
-            )}
-          </div>
+                      <Link to="/dang-nhap" className="inline-block text-base text-primary hover:underline italic">Đăng nhập để xem giá</Link>
+                    )}
+
+                    {descriptionText && (
+                      <div className="pt-2">
+                        <DescriptionWithImages text={descriptionText} />
+                      </div>
+                    )}
+
+                    {product.created_at && (
+                      <p className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Clock className="w-3 h-3" /> Ngày đăng: {new Date(product.created_at).toLocaleString("vi-VN")}
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                      {user ? (
+                        product.product_type === "boost" ? (
+                          <button
+                            onClick={() => setShowBoost(true)}
+                            disabled={buying}
+                            className="w-full py-3 gradient-primary text-primary-foreground rounded-xl text-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 shadow-md"
+                          >
+                            <ShoppingCart className="w-5 h-5" /> ĐẶT CÀY THUÊ
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => setShowConfirm(true)}
+                            disabled={buying || product.stock <= 0}
+                            className="w-full py-3 gradient-primary text-primary-foreground rounded-xl text-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 shadow-md"
+                          >
+                            <ShoppingCart className="w-5 h-5" />
+                            {product.stock <= 0 ? "HẾT HÀNG" : isPreOrderAccount ? "ĐẶT TRƯỚC TÀI KHOẢN" : "MUA NGAY"}
+                          </button>
+                        )
+                      ) : (
+                        <Link to="/dang-nhap" className="w-full py-3 gradient-primary text-primary-foreground rounded-xl text-sm font-bold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 shadow-md">
+                          <ShoppingCart className="w-5 h-5" /> ĐĂNG NHẬP ĐỂ MUA
+                        </Link>
+                      )}
+                      <Link to="/" className="w-full py-3 bg-muted text-foreground rounded-xl text-sm font-bold hover:bg-border transition-colors flex items-center justify-center gap-2 border border-border">
+                        <ArrowLeft className="w-5 h-5" /> QUAY LẠI
+                      </Link>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -462,6 +491,5 @@ const ProductDetail = () => {
     </div>
   );
 };
-
 
 export default ProductDetail;
