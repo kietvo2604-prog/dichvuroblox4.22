@@ -16,6 +16,7 @@ type Product = {
   category: string;
   image_url: string | null;
   product_type?: string;
+  account_availability?: string | null;
 };
 
 const Index = () => {
@@ -121,6 +122,7 @@ const Index = () => {
                         stock: product.stock,
                         description: product.description || "",
                         product_type: product.product_type,
+                        account_availability: product.account_availability,
                       }))}
                     />
                   </section>
