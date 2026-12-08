@@ -33,6 +33,7 @@ type RawOrder = {
   product_category: string | null;
   price: number;
   status: string;
+  admin_note?: string | null;
   created_at: string;
 };
 
@@ -89,7 +90,7 @@ const PurchaseHistory = () => {
     const [ordersRes, boostRes, robuxRes] = await Promise.all([
       supabase
         .from("orders")
-        .select("id, order_code, product_name, product_category, price, status, created_at")
+        .select("id, order_code, product_name, product_category, price, status, admin_note, created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
       supabase
@@ -116,7 +117,7 @@ const PurchaseHistory = () => {
         detailLabel: "Xem chi tiết",
         productName: o.product_name,
         subLabel: o.product_category || "Tài khoản game",
-        adminNote: null,
+        adminNote: o.admin_note || null,
         price: o.price,
         status: st.bucket,
         statusText: st.label,
@@ -379,8 +380,8 @@ const PurchaseHistory = () => {
                                 {item.subLabel}
                               </div>
                               {item.adminNote && (
-                                <div className="mt-1 text-[11px] text-[#008cc8] font-medium whitespace-pre-line">
-                                  Phản hồi admin: {item.adminNote}
+                                <div className="mt-1 text-[11px] text-amber-600 font-semibold whitespace-pre-line">
+                                  {item.adminNote}
                                 </div>
                               )}
                             </div>
