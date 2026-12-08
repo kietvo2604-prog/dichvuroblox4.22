@@ -1,9 +1,11 @@
-import { Search, ShoppingCart, Heart, MessageCircle, ChevronDown, LogOut, User, Shield, Globe, Coins, Package, CreditCard, Newspaper, Home, Phone, Mail, LayoutGrid, Menu, X, HelpCircle, FileText, Gamepad2, Wallet } from "lucide-react";
+import { Search, ShoppingCart, Heart, MessageCircle, ChevronDown, LogOut, User, Shield, Globe, Coins, Package, CreditCard, Newspaper, Home, Phone, Mail, LayoutGrid, Menu, X, FileText, Gamepad2, Wallet } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import ThemeToggle from "./ThemeToggle";
+
+const DEFAULT_AVATAR_URL = "https://www.shopkietz.store/images/default-avatar.png";
 
 type Category = { id: string; name: string; slug: string; image_url: string | null; };
 
@@ -19,6 +21,9 @@ const Header = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [balance, setBalance] = useState<number | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string>(DEFAULT_AVATAR_URL);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [profileDisplayName, setProfileDisplayName] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [hotline, setHotline] = useState("0987672604");
   const [email, setEmail] = useState("support@shopkietz.com");
@@ -54,12 +59,22 @@ const Header = () => {
   }, []);
 
   useEffect(() => {
-    if (!user) { setIsAdmin(false); setBalance(null); return; }
+    setAvatarFailed(false);
+    if (!user) {
+      setIsAdmin(false);
+      setBalance(null);
+      setAvatarUrl(DEFAULT_AVATAR_URL);
+      setProfileDisplayName(null);
+      return;
+    }
     supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").then(({ data }) => {
       setIsAdmin(!!(data && data.length > 0));
     });
-    supabase.from("profiles").select("balance").eq("user_id", user.id).single().then(({ data }) => {
+    supabase.from("profiles").select("balance, avatar_url, display_name").eq("user_id", user.id).single().then(({ data }) => {
       setBalance(data?.balance ?? 0);
+      const resolvedAvatar = data?.avatar_url?.trim() || DEFAULT_AVATAR_URL;
+      setAvatarUrl(resolvedAvatar);
+      setProfileDisplayName(data?.display_name || null);
     });
   }, [user]);
 
@@ -78,7 +93,7 @@ const Header = () => {
     if (searchQuery.trim()) navigate(`/?search=${encodeURIComponent(searchQuery.trim())}`);
   };
 
-  const displayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "User";
+  const displayName = profileDisplayName || user?.user_metadata?.full_name || user?.email?.split("@")[0] || "User";
   const isTopupActive = ["/nap-tien", "/nap-the", "/nap-ngan-hang"].some(p => currentPath.startsWith(p));
 
   const NavPill = ({ icon: Icon, label, path, badge, active, onClick }: any) => (
@@ -166,10 +181,19 @@ const Header = () => {
 
             {user ? (
               <div className="relative" ref={userMenuRef} onMouseEnter={isTouch ? undefined : () => { clearHoverTimer(userMenuTimer); setUserMenuOpen(true); }} onMouseLeave={isTouch ? undefined : () => delayClose(userMenuTimer, setUserMenuOpen)}>
-                <button onClick={() => setUserMenuOpen(!userMenuOpen)} className="flex items-center gap-2.5 pl-1 pr-3 h-11 rounded-xl border border-border bg-card hover:bg-muted transition-colors">
-                  <div className="w-9 h-9 rounded-lg brand-gradient flex items-center justify-center text-white text-sm font-bold overflow-hidden">
-                    {displayName.charAt(0).toUpperCase()}
-                  </div>
+                <button onClick={() => setUserMenuOpen(!userMenuOpen)} className="flex items-center gap-2.5 pl-1.5 pr-3 h-11 rounded-full border border-border bg-card hover:bg-muted transition-colors">
+                  {!avatarFailed && avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt={displayName}
+                      className="w-9 h-9 rounded-full object-cover shrink-0"
+                      onError={() => setAvatarFailed(true)}
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full brand-gradient flex items-center justify-center text-white text-sm font-bold shrink-0">
+                      {displayName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
                   <div className="hidden sm:flex flex-col items-start leading-tight">
                     <span className="text-xs font-bold text-foreground max-w-[110px] truncate uppercase">{displayName}</span>
                     <span className="text-[11px] font-semibold text-yellow-500">{(balance ?? 0).toLocaleString("vi-VN")}đ</span>
