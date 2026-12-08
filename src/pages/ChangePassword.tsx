@@ -65,22 +65,22 @@ const ChangePassword = () => {
 
     setLoading(true);
 
-    if (user.email) {
-      const { error: signInErr } = await supabase.auth.signInWithPassword({
-        email: user.email,
-        password: current,
-      });
-      if (signInErr) {
-        setLoading(false);
-        toast({ title: "Mật khẩu hiện tại không đúng", variant: "destructive" });
-        return;
-      }
-    }
+    const { error: updErr } = await supabase.auth.updateUser({
+      password: next,
+      current_password: current,
+    } as any);
 
-    const { error: updErr } = await supabase.auth.updateUser({ password: next });
     setLoading(false);
     if (updErr) {
-      toast({ title: "Không thể đổi mật khẩu", description: updErr.message, variant: "destructive" });
+      const msg = updErr.message.toLowerCase();
+      toast({
+        title: "Không thể đổi mật khẩu",
+        description:
+          msg.includes("invalid") || msg.includes("incorrect") || msg.includes("wrong")
+            ? "Mật khẩu hiện tại không đúng."
+            : updErr.message,
+        variant: "destructive",
+      });
       return;
     }
 
