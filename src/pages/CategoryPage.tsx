@@ -17,6 +17,7 @@ type Product = {
   category: string;
   image_url: string | null;
   product_type?: string;
+  account_availability?: string | null;
 };
 
 const CategoryPage = () => {
@@ -95,9 +96,8 @@ const CategoryPage = () => {
                 numericPrice={p.price}
                 stock={p.stock}
                 description={p.description || ""}
-                category={p.category}
-                imageUrl={p.image_url || undefined}
                 product_type={p.product_type}
+                account_availability={p.account_availability}
               />
             ))}
           </div>
