@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Plus, Pencil, Trash2, Package, Eye, EyeOff, ChevronDown, ChevronUp, Search } from "lucide-react";
 import ImagePasteUpload from "@/components/ImagePasteUpload";
 
+type AccountAvailability = "ready" | "pre_order";
+
 type Product = {
   id: string;
   name: string;
@@ -11,6 +13,9 @@ type Product = {
   stock: number;
   category: string;
   status: string;
+  image_url?: string | null;
+  product_type?: "account" | "boost";
+  account_availability?: AccountAvailability | null;
 };
 
 type ProductAccount = {
@@ -22,8 +27,9 @@ type ProductAccount = {
 
 type Category = { id: string; name: string; slug: string };
 
+const ZALO_PENDING_MESSAGE = "Vui lòng liên hệ zalo ad 0987672604 kèm mã đơn để được duyệt";
+
 const maskPassword = (info: string) => {
-  // Format: user:pass or user:pass:extra
   const parts = info.split(":");
   if (parts.length >= 2) {
     return parts[0] + ":" + "••••••••" + (parts.length > 2 ? ":" + parts.slice(2).map(() => "••••").join(":") : "");
@@ -37,7 +43,17 @@ const AdminProducts = () => {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
-  const [form, setForm] = useState({ name: "", description: "", price: 0, category: "Blox Fruits", status: "active", image_url: "", product_type: "account" as "account" | "boost" });
+  const [form, setForm] = useState({
+    name: "",
+    description: "",
+    price: 0,
+    category: "Blox Fruits",
+    status: "active",
+    image_url: "",
+    product_type: "account" as "account" | "boost",
+    account_availability: "ready" as AccountAvailability,
+    manual_stock: 0,
+  });
   const [accountLines, setAccountLines] = useState("");
   const [expandedProduct, setExpandedProduct] = useState<string | null>(null);
   const [productAccounts, setProductAccounts] = useState<ProductAccount[]>([]);
@@ -51,7 +67,7 @@ const AdminProducts = () => {
       supabase.from("products").select("*").order("name", { ascending: true }),
       supabase.from("categories").select("*").order("name", { ascending: true }),
     ]);
-    setProducts(prodRes.data || []);
+    setProducts((prodRes.data as Product[]) || []);
     setCategories((catRes.data as Category[]) || []);
     setLoading(false);
   };
@@ -78,7 +94,6 @@ const AdminProducts = () => {
   const handleDeleteAccount = async (accountId: string, productId: string) => {
     if (!confirm("Xoá tài khoản này khỏi kho?")) return;
     await supabase.from("product_accounts").delete().eq("id", accountId);
-    // Update stock
     const { count } = await supabase.from("product_accounts")
       .select("*", { count: "exact", head: true })
       .eq("product_id", productId).eq("is_sold", false);
@@ -88,26 +103,53 @@ const AdminProducts = () => {
   };
 
   const resetForm = () => {
-    setForm({ name: "", description: "", price: 0, category: categories[0]?.name || "Blox Fruits", status: "active", image_url: "", product_type: "account" });
+    setForm({
+      name: "",
+      description: "",
+      price: 0,
+      category: categories[0]?.name || "Blox Fruits",
+      status: "active",
+      image_url: "",
+      product_type: "account",
+      account_availability: "ready",
+      manual_stock: 0,
+    });
     setAccountLines("");
     setEditing(null);
     setShowForm(false);
   };
 
   const handleSave = async () => {
-    if (!form.name) return;
+    if (!form.name.trim()) return;
+    const isPreOrderAccount = form.product_type === "account" && form.account_availability === "pre_order";
+    const resolvedAvailability: AccountAvailability | null =
+      form.product_type === "account" ? form.account_availability : null;
+
     if (editing) {
+      let nextStock = editing.stock;
+      if (form.product_type === "boost") {
+        nextStock = 9999;
+      } else if (isPreOrderAccount) {
+        nextStock = Math.max(0, Number(form.manual_stock) || 0);
+      }
+
       await supabase.from("products").update({
-        name: form.name, description: form.description, price: form.price,
-        category: form.category, status: form.status, image_url: form.image_url || null,
+        name: form.name.trim(),
+        description: form.description,
+        price: form.price,
+        category: form.category,
+        status: form.status,
+        image_url: form.image_url || null,
         product_type: form.product_type,
+        account_availability: resolvedAvailability,
+        ...(form.product_type === "boost" || isPreOrderAccount ? { stock: nextStock } : {}),
       } as any).eq("id", editing.id);
 
-      if (form.product_type === "account" && accountLines.trim()) {
-        const lines = accountLines.split("\n").filter(l => l.trim());
+      if (form.product_type === "account" && form.account_availability === "ready" && accountLines.trim()) {
+        const lines = accountLines.split("\n").map((l) => l.trim()).filter(Boolean);
         if (lines.length > 0) {
           await supabase.from("product_accounts").insert(
-            lines.map(line => ({ product_id: editing.id, account_info: line.trim() })) as any
+            lines.map((line) => ({ product_id: editing.id, account_info: line })) as any
           );
           const { count } = await supabase.from("product_accounts")
             .select("*", { count: "exact", head: true })
@@ -115,21 +157,31 @@ const AdminProducts = () => {
           await supabase.from("products").update({ stock: count || 0 }).eq("id", editing.id);
         }
       }
-      if (form.product_type === "boost") {
-        await supabase.from("products").update({ stock: 9999 }).eq("id", editing.id);
-      }
     } else {
+      const initialStock =
+        form.product_type === "boost"
+          ? 9999
+          : isPreOrderAccount
+          ? Math.max(0, Number(form.manual_stock) || 0)
+          : 0;
+
       const { data: newProduct } = await supabase.from("products").insert({
-        name: form.name, description: form.description, price: form.price,
-        category: form.category, status: form.status, stock: form.product_type === "boost" ? 9999 : 0,
-        image_url: form.image_url || null, product_type: form.product_type,
+        name: form.name.trim(),
+        description: form.description,
+        price: form.price,
+        category: form.category,
+        status: form.status,
+        stock: initialStock,
+        image_url: form.image_url || null,
+        product_type: form.product_type,
+        account_availability: resolvedAvailability,
       } as any).select().single();
 
-      if (newProduct && form.product_type === "account" && accountLines.trim()) {
-        const lines = accountLines.split("\n").filter(l => l.trim());
+      if (newProduct && form.product_type === "account" && form.account_availability === "ready" && accountLines.trim()) {
+        const lines = accountLines.split("\n").map((l) => l.trim()).filter(Boolean);
         if (lines.length > 0) {
           await supabase.from("product_accounts").insert(
-            lines.map(line => ({ product_id: newProduct.id, account_info: line.trim() })) as any
+            lines.map((line) => ({ product_id: newProduct.id, account_info: line })) as any
           );
           await supabase.from("products").update({ stock: lines.length }).eq("id", newProduct.id);
         }
@@ -140,7 +192,19 @@ const AdminProducts = () => {
   };
 
   const handleEdit = (p: Product) => {
-    setForm({ name: p.name, description: p.description || "", price: p.price, category: p.category, status: p.status, image_url: (p as any).image_url || "", product_type: ((p as any).product_type as "account" | "boost") || "account" });
+    const pType = (p.product_type as "account" | "boost") || "account";
+    const avail: AccountAvailability = p.account_availability === "pre_order" ? "pre_order" : "ready";
+    setForm({
+      name: p.name,
+      description: p.description || "",
+      price: p.price,
+      category: p.category,
+      status: p.status,
+      image_url: p.image_url || "",
+      product_type: pType,
+      account_availability: avail,
+      manual_stock: p.stock || 0,
+    });
     setAccountLines("");
     setEditing(p);
     setShowForm(true);
@@ -199,42 +263,93 @@ const AdminProducts = () => {
                 <option value="inactive">Ẩn</option>
               </select>
             </div>
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1 block">Loại sản phẩm</label>
-              <select value={form.product_type} onChange={(e) => setForm({ ...form, product_type: e.target.value as "account" | "boost" })}
-                className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground focus:outline-none focus:border-primary transition-all text-sm">
-                <option value="account">Bán tài khoản (kho tài khoản sẵn có)</option>
-                <option value="boost">Cày thuê (khách nhập TK/MK khi đặt)</option>
-              </select>
+
+            <div className={form.product_type === "account" ? "md:col-span-2 grid sm:grid-cols-2 gap-4" : ""}>
+              <div>
+                <label className="text-sm font-medium text-foreground mb-1 block">Loại sản phẩm</label>
+                <select
+                  value={form.product_type}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      product_type: e.target.value as "account" | "boost",
+                      account_availability: e.target.value === "account" ? form.account_availability : "ready",
+                    })
+                  }
+                  className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground focus:outline-none focus:border-primary transition-all text-sm"
+                >
+                  <option value="account">Bán tài khoản</option>
+                  <option value="boost">Cày thuê (khách nhập TK/MK khi đặt)</option>
+                </select>
+              </div>
+
+              {form.product_type === "account" && (
+                <div>
+                  <label className="text-sm font-medium text-foreground mb-1 block">Tình trạng kho tài khoản</label>
+                  <select
+                    value={form.account_availability}
+                    onChange={(e) => setForm({ ...form, account_availability: e.target.value as AccountAvailability })}
+                    className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground focus:outline-none focus:border-primary transition-all text-sm"
+                  >
+                    <option value="ready">Tài khoản có sẵn</option>
+                    <option value="pre_order">Tài khoản chưa có sẵn</option>
+                  </select>
+                </div>
+              )}
             </div>
           </div>
+
           <ImagePasteUpload
             value={form.image_url}
             onChange={(url) => setForm({ ...form, image_url: url })}
             label="Ảnh sản phẩm"
             placeholder="Dán ảnh hoặc nhập link..."
           />
+
           <div>
             <label className="text-sm font-medium text-foreground mb-1 block">Mô tả (mỗi dòng = 1 dòng mô tả)</label>
             <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={6}
               placeholder="Dòng 1&#10;Dòng 2&#10;Dòng 3"
               className="w-full bg-muted border border-border rounded-lg py-3 px-4 text-foreground focus:outline-none focus:border-primary transition-all text-base leading-relaxed resize-y" />
           </div>
+
           {form.product_type === "account" ? (
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1 block">
-                <Package className="w-4 h-4 inline mr-1" /> Thêm tài khoản (mỗi dòng = 1 tài khoản riêng)
-              </label>
-              <textarea value={accountLines} onChange={(e) => setAccountLines(e.target.value)} rows={5}
-                placeholder={"VD:\nuser1:pass1\nuser2:pass2\nuser3:pass3"}
-                className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground focus:outline-none focus:border-primary transition-all text-sm resize-none font-mono" />
-              <p className="text-xs text-muted-foreground mt-1">{accountLines.split("\n").filter(l => l.trim()).length} tài khoản sẽ được thêm vào kho</p>
-            </div>
+            form.account_availability === "ready" ? (
+              <div>
+                <label className="text-sm font-medium text-foreground mb-1 block">
+                  <Package className="w-4 h-4 inline mr-1" /> Thêm tài khoản (mỗi dòng = 1 tài khoản riêng)
+                </label>
+                <textarea value={accountLines} onChange={(e) => setAccountLines(e.target.value)} rows={5}
+                  placeholder={"VD:\nuser1:pass1\nuser2:pass2\nuser3:pass3"}
+                  className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground focus:outline-none focus:border-primary transition-all text-sm resize-none font-mono" />
+                <p className="text-xs text-muted-foreground mt-1">{accountLines.split("\n").filter((l) => l.trim()).length} tài khoản sẽ được thêm vào kho</p>
+              </div>
+            ) : (
+              <div className="space-y-3 bg-amber-500/10 border border-amber-500/30 rounded-xl p-4">
+                <div>
+                  <label className="text-sm font-medium text-foreground mb-1 block">
+                    Số lượng đăng lên shop
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={form.manual_stock}
+                    onChange={(e) => setForm({ ...form, manual_stock: Math.max(0, Number(e.target.value)) })}
+                    placeholder="Nhập số lượng..."
+                    className="w-full max-w-xs bg-background border border-border rounded-lg py-2.5 px-4 text-foreground focus:outline-none focus:border-primary transition-all text-sm font-mono font-semibold"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  <b>Tài khoản chưa có sẵn:</b> ngoài shop sẽ hiện trạng thái <b>Chưa có sẵn</b>; khi khách đặt, đơn sẽ ở trạng thái <b>Chờ xử lý</b> với tin nhắn: <i>&ldquo;{ZALO_PENDING_MESSAGE}&rdquo;</i>.
+                </p>
+              </div>
+            )
           ) : (
             <div className="bg-accent/10 border border-accent/30 rounded-lg p-3 text-xs text-foreground">
               <b>Cày thuê:</b> không cần nhập kho tài khoản. Khi khách đặt, hệ thống yêu cầu khách nhập TK/MK và lời nhắn — bạn xem & xử lý ở tab <b>Đơn cày thuê</b>.
             </div>
           )}
+
           <div className="flex gap-2">
             <button onClick={handleSave} className="px-6 py-2.5 gradient-primary text-primary-foreground rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity">
               {editing ? "Cập nhật" : "Thêm"}
@@ -252,7 +367,7 @@ const AdminProducts = () => {
                 <th className="text-left px-4 py-3 font-semibold text-foreground">Tên</th>
                 <th className="text-left px-4 py-3 font-semibold text-foreground">Danh mục</th>
                 <th className="text-left px-4 py-3 font-semibold text-foreground">Giá</th>
-                <th className="text-left px-4 py-3 font-semibold text-foreground">Kho</th>
+                <th className="text-left px-4 py-3 font-semibold text-foreground">Kho / Tình trạng</th>
                 <th className="text-right px-4 py-3 font-semibold text-foreground">Hành động</th>
               </tr>
             </thead>
@@ -260,77 +375,87 @@ const AdminProducts = () => {
               {loading ? (
                 <tr><td colSpan={5} className="text-center py-8 text-muted-foreground">Đang tải...</td></tr>
               ) : (() => {
-                const filtered = products.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase()));
+                const filtered = products.filter((p) => p.name.toLowerCase().includes(searchQuery.toLowerCase()));
                 return filtered.length === 0 ? (
-                <tr><td colSpan={5} className="text-center py-8 text-muted-foreground">{searchQuery ? "Không tìm thấy sản phẩm" : "Chưa có sản phẩm"}</td></tr>
-              ) : filtered.map((p) => (
-                <>
-                  <tr key={p.id} className="border-b border-border hover:bg-muted/30 transition-colors">
-                    <td className="px-4 py-3 text-foreground font-medium max-w-[250px] truncate">{p.name}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{p.category}</td>
-                    <td className="px-4 py-3 text-primary font-mono font-bold">{formatVND(p.price)}</td>
-                    <td className="px-4 py-3 text-foreground">
-                      <span className={p.stock === 0 ? "text-destructive font-bold" : ""}>{p.stock === 0 ? "Hết hàng" : p.stock}</span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => toggleExpand(p.id)} className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground" title="Xem tài khoản">
-                          {expandedProduct === p.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                        </button>
-                        <button onClick={() => handleEdit(p)} className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button onClick={() => handleDelete(p.id)} className="p-2 rounded-lg hover:bg-muted transition-colors text-destructive">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                  {expandedProduct === p.id && (
-                    <tr key={`${p.id}-accounts`}>
-                      <td colSpan={5} className="bg-muted/20 px-4 py-3">
-                        <div className="space-y-2">
-                          <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                            <Package className="w-4 h-4 text-primary" /> Danh sách tài khoản ({productAccounts.length})
-                          </h4>
-                          {loadingAccounts ? (
-                            <p className="text-xs text-muted-foreground">Đang tải...</p>
-                          ) : productAccounts.length === 0 ? (
-                            <p className="text-xs text-muted-foreground">Chưa có tài khoản nào.</p>
-                          ) : (
-                            <div className="max-h-60 overflow-y-auto space-y-1">
-                              {productAccounts.map(acc => (
-                                <div key={acc.id} className="flex items-center justify-between bg-card border border-border rounded-lg px-3 py-2">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <span className={`text-xs px-1.5 py-0.5 rounded font-bold ${acc.is_sold ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}>
-                                      {acc.is_sold ? "Đã bán" : "Còn"}
-                                    </span>
-                                    <span className="text-xs font-mono text-foreground truncate">
-                                      {showPasswords[acc.id] ? acc.account_info : maskPassword(acc.account_info)}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <button onClick={() => setShowPasswords(prev => ({ ...prev, [acc.id]: !prev[acc.id] }))}
-                                      className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground" title="Hiện/ẩn mật khẩu">
-                                      {showPasswords[acc.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                                    </button>
-                                    {!acc.is_sold && (
-                                      <button onClick={() => handleDeleteAccount(acc.id, p.id)}
-                                        className="p-1 rounded hover:bg-muted transition-colors text-destructive" title="Xoá">
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                  </div>
+                  <tr><td colSpan={5} className="text-center py-8 text-muted-foreground">{searchQuery ? "Không tìm thấy sản phẩm" : "Chưa có sản phẩm"}</td></tr>
+                ) : filtered.map((p) => {
+                  const isPreOrder = p.product_type !== "boost" && p.account_availability === "pre_order";
+                  return (
+                    <>
+                      <tr key={p.id} className="border-b border-border hover:bg-muted/30 transition-colors">
+                        <td className="px-4 py-3 text-foreground font-medium max-w-[250px] truncate">{p.name}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{p.category}</td>
+                        <td className="px-4 py-3 text-primary font-mono font-bold">{formatVND(p.price)}</td>
+                        <td className="px-4 py-3 text-foreground">
+                          <div className="flex items-center gap-2">
+                            <span className={p.stock === 0 ? "text-destructive font-bold" : ""}>{p.stock === 0 ? "Hết hàng" : p.stock}</span>
+                            {p.product_type !== "boost" && (
+                              <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${isPreOrder ? "bg-amber-500/15 text-amber-500" : "bg-emerald-500/15 text-emerald-500"}`}>
+                                {isPreOrder ? "Chưa có sẵn" : "Có sẵn"}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button onClick={() => toggleExpand(p.id)} className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground" title="Xem tài khoản">
+                              {expandedProduct === p.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                            </button>
+                            <button onClick={() => handleEdit(p)} className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button onClick={() => handleDelete(p.id)} className="p-2 rounded-lg hover:bg-muted transition-colors text-destructive">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                      {expandedProduct === p.id && (
+                        <tr key={`${p.id}-accounts`}>
+                          <td colSpan={5} className="bg-muted/20 px-4 py-3">
+                            <div className="space-y-2">
+                              <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                                <Package className="w-4 h-4 text-primary" /> Danh sách tài khoản ({productAccounts.length})
+                              </h4>
+                              {loadingAccounts ? (
+                                <p className="text-xs text-muted-foreground">Đang tải...</p>
+                              ) : productAccounts.length === 0 ? (
+                                <p className="text-xs text-muted-foreground">Chưa có tài khoản nào.</p>
+                              ) : (
+                                <div className="max-h-60 overflow-y-auto space-y-1">
+                                  {productAccounts.map((acc) => (
+                                    <div key={acc.id} className="flex items-center justify-between bg-card border border-border rounded-lg px-3 py-2">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span className={`text-xs px-1.5 py-0.5 rounded font-bold ${acc.is_sold ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}>
+                                          {acc.is_sold ? "Đã bán" : "Còn"}
+                                        </span>
+                                        <span className="text-xs font-mono text-foreground truncate">
+                                          {showPasswords[acc.id] ? acc.account_info : maskPassword(acc.account_info)}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <button onClick={() => setShowPasswords((prev) => ({ ...prev, [acc.id]: !prev[acc.id] }))}
+                                          className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground" title="Hiện/ẩn mật khẩu">
+                                          {showPasswords[acc.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                                        </button>
+                                        {!acc.is_sold && (
+                                          <button onClick={() => handleDeleteAccount(acc.id, p.id)}
+                                            className="p-1 rounded hover:bg-muted transition-colors text-destructive" title="Xoá">
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ))}
                                 </div>
-                              ))}
+                              )}
                             </div>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </>
-              ));
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  );
+                });
               })()}
             </tbody>
           </table>
