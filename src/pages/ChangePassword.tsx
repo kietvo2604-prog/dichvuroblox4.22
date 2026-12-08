@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import TopBar from "@/components/TopBar";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -21,19 +21,30 @@ const strengthOf = (pwd: string) => {
 };
 
 const ChangePassword = () => {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [values, setValues] = useState<Record<FieldKey, string>>({ current: "", next: "", confirm: "" });
   const [shown, setShown] = useState<Record<FieldKey, boolean>>({ current: false, next: false, confirm: false });
   const [loading, setLoading] = useState(false);
 
-  if (!user) { navigate("/dang-nhap"); return null; }
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/dang-nhap" replace />;
+  }
 
   const set = (k: FieldKey, v: string) => setValues((s) => ({ ...s, [k]: v }));
   const toggle = (k: FieldKey) => setShown((s) => ({ ...s, [k]: !s[k] }));
 
-  const handleSave = async () => {
+  const handleSave = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     const { current, next, confirm } = values;
     if (!current || !next || !confirm) {
       toast({ title: "Vui lòng nhập đầy đủ các ô", variant: "destructive" });
@@ -51,22 +62,28 @@ const ChangePassword = () => {
       toast({ title: "Mật khẩu xác nhận không khớp", variant: "destructive" });
       return;
     }
+
     setLoading(true);
-    const { error: signInErr } = await supabase.auth.signInWithPassword({
-      email: user.email!,
-      password: current,
-    });
-    if (signInErr) {
-      setLoading(false);
-      toast({ title: "Mật khẩu hiện tại không đúng", variant: "destructive" });
-      return;
+
+    if (user.email) {
+      const { error: signInErr } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: current,
+      });
+      if (signInErr) {
+        setLoading(false);
+        toast({ title: "Mật khẩu hiện tại không đúng", variant: "destructive" });
+        return;
+      }
     }
+
     const { error: updErr } = await supabase.auth.updateUser({ password: next });
     setLoading(false);
     if (updErr) {
-      toast({ title: "Lỗi", description: updErr.message, variant: "destructive" });
+      toast({ title: "Không thể đổi mật khẩu", description: updErr.message, variant: "destructive" });
       return;
     }
+
     toast({ title: "✅ Đã đổi mật khẩu thành công" });
     setValues({ current: "", next: "", confirm: "" });
     navigate("/trang-ca-nhan");
@@ -87,7 +104,7 @@ const ChangePassword = () => {
       <TopBar />
       <Header />
       <main className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 max-w-2xl">
-        <div className="bg-card border border-border rounded-xl p-4 sm:p-6 neon-card">
+        <form onSubmit={handleSave} className="bg-card border border-border rounded-xl p-4 sm:p-6 neon-card">
           <div className="flex items-center gap-3 mb-5 sm:mb-6">
             <div className="w-10 h-10 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center">
               <KeyRound className="w-5 h-5 text-primary" />
@@ -108,8 +125,9 @@ const ChangePassword = () => {
                     value={values[f.key]}
                     onChange={(e) => set(f.key, e.target.value)}
                     placeholder={f.ph}
+                    disabled={loading}
                     autoComplete={f.key === "current" ? "current-password" : "new-password"}
-                    className="w-full bg-muted/50 border border-border rounded-lg py-2.5 pl-4 pr-11 text-sm text-foreground focus:outline-none focus:border-primary transition-colors"
+                    className="w-full bg-background border border-input rounded-lg py-2.5 pl-4 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                   />
                   <button
                     type="button"
@@ -142,13 +160,14 @@ const ChangePassword = () => {
 
           <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 mt-6">
             <button
+              type="button"
               onClick={() => navigate("/trang-ca-nhan")}
               className="flex-1 sm:flex-none px-6 py-2.5 bg-muted hover:bg-border text-foreground rounded-lg text-sm font-semibold transition-colors"
             >
               Huỷ
             </button>
             <button
-              onClick={handleSave}
+              type="submit"
               disabled={loading}
               className="flex-1 sm:flex-none px-6 py-2.5 gradient-primary text-primary-foreground rounded-lg text-sm font-bold disabled:opacity-50 flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
             >
@@ -156,7 +175,7 @@ const ChangePassword = () => {
               Lưu thay đổi
             </button>
           </div>
-        </div>
+        </form>
       </main>
       <Footer />
     </div>
