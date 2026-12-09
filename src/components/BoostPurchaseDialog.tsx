@@ -43,7 +43,7 @@ const BoostPurchaseDialog = ({ open, onOpenChange, productName, price, onConfirm
           <div>
             <label className="text-xs font-semibold text-muted-foreground mb-1 block">Lời nhắn cho admin (tuỳ chọn)</label>
             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3}
-              placeholder="VD nhập mã dự phòng"
+              placeholder="VD: nhập mã dự phòng"
               className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary resize-none" />
           </div>
         </div>
