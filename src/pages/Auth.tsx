@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
-import { Gamepad2, Mail, Lock, User as UserIcon, LogIn, ArrowRight } from "lucide-react";
+import { Gamepad2, Mail, Lock, User as UserIcon, LogIn, ArrowRight, Gift } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -18,7 +18,11 @@ const Auth = () => {
     }
   }, [user, loading, navigate]);
 
-  const [isLogin, setIsLogin] = useState(true);
+  const params = new URLSearchParams(window.location.search);
+  const initialRef = (params.get("ref") || "").trim().toLowerCase();
+
+  const [isLogin, setIsLogin] = useState(!initialRef);
+  const [refCode] = useState(initialRef);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -62,7 +66,6 @@ const Auth = () => {
       }
 
       let targetEmail = "";
-
       if (loginInput.includes("@")) {
         targetEmail = loginInput;
       } else {
@@ -118,11 +121,25 @@ const Auth = () => {
         return;
       }
 
+      let referrerUserId: string | null = null;
+      if (refCode) {
+        const { data: referrerProfile } = await supabase
+          .from("profiles")
+          .select("user_id")
+          .eq("referral_code", refCode)
+          .maybeSingle();
+        referrerUserId = referrerProfile?.user_id || null;
+      }
+
       const { data: signUpData, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
         options: {
-          data: { username: uname, full_name: uname },
+          data: {
+            username: uname,
+            full_name: uname,
+            referral_code: refCode || null,
+          },
           emailRedirectTo: window.location.origin,
         },
       });
@@ -130,18 +147,19 @@ const Auth = () => {
       if (error) {
         setError(error.message);
       } else {
-        // Đảm bảo lưu username vào bảng profiles ngay nếu đã có user/session
         if (signUpData.user) {
+          const payload: Record<string, any> = {
+            user_id: signUpData.user.id,
+            username: uname,
+            display_name: uname,
+          };
+          if (referrerUserId && referrerUserId !== signUpData.user.id) {
+            payload.referred_by = referrerUserId;
+          }
+
           await supabase
             .from("profiles")
-            .upsert(
-              {
-                user_id: signUpData.user.id,
-                username: uname,
-                display_name: uname,
-              } as any,
-              { onConflict: "user_id" }
-            );
+            .upsert(payload as any, { onConflict: "user_id" });
         }
 
         if (signUpData.session) {
@@ -189,6 +207,12 @@ const Auth = () => {
                 ? "Chào mừng trở lại!"
                 : "Tạo tài khoản mới"}
             </p>
+            {!isLogin && refCode && (
+              <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">
+                <Gift className="w-3.5 h-3.5" />
+                <span>Mã giới thiệu: <strong className="font-mono">{refCode}</strong></span>
+              </div>
+            )}
           </div>
 
           {error && (
