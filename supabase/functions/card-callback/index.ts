@@ -243,12 +243,10 @@ serve(async (req) => {
     }
 
     const cardStatus = parseInt(status || "0", 10);
-    // Theo tài liệu muathetot.vn: value là mệnh giá thật xác nhận, amount là số tiền thực nhận về ví
     const realCardValue = parseInt(value || "0", 10);
     const declaredVal = parseInt(declared_value || "0", 10);
     const providerReceivedAmount = parseInt(amount || "0", 10);
 
-    // 99 = PENDING (chờ xử lý), 1 = VALID_CARD (thẻ đúng), 2 = CARD_WRONG_VALUE (sai mệnh giá), 3 = INVALID_CARD, 4 = MAINTENANCE
     if (cardStatus === 99) {
       await supabase
         .from("topup_requests")
@@ -303,47 +301,58 @@ serve(async (req) => {
         })
         .eq("id", topupRequest.id);
 
+      let commissionEarned = 0;
       if (creditAmount > 0) {
-        const { data: commissionEarned, error: commissionError } = await supabase.rpc(
+        const { data: rpcData, error: commissionError } = await supabase.rpc(
           "reward_referral_commission",
           {
             p_referred_user_id: topupRequest.user_id,
-            p_topup_amount: creditAmount,
+            p_topup_amount: Math.round(creditAmount),
             p_topup_id: topupRequest.id,
           }
         );
 
         if (commissionError) {
           console.error("Referral commission error:", commissionError);
-        } else if (Number(commissionEarned || 0) > 0) {
+        } else {
+          commissionEarned = Number(rpcData || 0);
           console.log(
-            `🎁 Đã chia 8% hoa hồng (${commissionEarned}đ) cho người giới thiệu của user ${topupRequest.user_id}`
+            `🎁 Referral commission result for user ${topupRequest.user_id}: ${commissionEarned}đ`
           );
         }
       }
 
       console.log(`Card approved for user ${topupRequest.user_id}: +${creditAmount}đ`);
-    } else {
-      const failReason =
-        message ||
-        (cardStatus === 4
-          ? "Nhà mạng hoặc cổng xử lý đang bảo trì"
-          : "Thẻ không hợp lệ hoặc dữ liệu thẻ sai");
-
-      await supabase
-        .from("topup_requests")
-        .update({
-          status: "rejected",
-          card_result: JSON.stringify({ ...data, credit_amount: 0 }),
-          note: `${topupRequest.note || ""} | Thẻ lỗi (${cardStatus}): ${failReason} (Cộng 0đ)`,
-        })
-        .eq("id", topupRequest.id);
-
-      console.log(`Card rejected (0đ credited) for user ${topupRequest.user_id}: ${failReason}`);
+      return new Response(
+        JSON.stringify({
+          success: true,
+          status: "approved",
+          credited_amount: creditAmount,
+          referral_commission: commissionEarned,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
+    const failReason =
+      message ||
+      (cardStatus === 4
+        ? "Nhà mạng hoặc cổng xử lý đang bảo trì"
+        : "Thẻ không hợp lệ hoặc dữ liệu thẻ sai");
+
+    await supabase
+      .from("topup_requests")
+      .update({
+        status: "rejected",
+        card_result: JSON.stringify({ ...data, credit_amount: 0 }),
+        note: `${topupRequest.note || ""} | Thẻ lỗi (${cardStatus}): ${failReason} (Cộng 0đ)`,
+      })
+      .eq("id", topupRequest.id);
+
+    console.log(`Card rejected (0đ credited) for user ${topupRequest.user_id}: ${failReason}`);
+
     return new Response(
-      JSON.stringify({ success: true }),
+      JSON.stringify({ success: true, status: "rejected" }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {
