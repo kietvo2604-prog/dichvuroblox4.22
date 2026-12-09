@@ -116,7 +116,7 @@ const Referral = () => {
               {/* Mã 8 ký tự */}
               <div className="bg-muted/60 border border-border rounded-xl p-4 space-y-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Mã giới thiệu (8 ký tự a-z, 1-9)
+                  Mã giới thiệu 
                 </span>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-lg font-bold tracking-widest text-primary">
