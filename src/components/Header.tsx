@@ -19,6 +19,8 @@ const Header = () => {
   const [topupOpen, setTopupOpen] = useState(false);
   const [productOpen, setProductOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [isInputFocused, setIsInputFocused] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [balance, setBalance] = useState<number | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string>(DEFAULT_AVATAR_URL);
@@ -43,6 +45,49 @@ const Header = () => {
     clearHoverTimer(timer);
     timer.current = setTimeout(() => setter(false), 180);
   };
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 36);
+    };
+
+    const handleFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        setIsInputFocused(true);
+      }
+    };
+
+    const handleFocusOut = () => {
+      setTimeout(() => {
+        const active = document.activeElement as HTMLElement | null;
+        if (
+          !active ||
+          (active.tagName !== "INPUT" &&
+            active.tagName !== "TEXTAREA" &&
+            active.tagName !== "SELECT")
+        ) {
+          setIsInputFocused(false);
+        }
+      }, 120);
+    };
+
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("focusout", handleFocusOut);
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("focusout", handleFocusOut);
+    };
+  }, []);
 
   useEffect(() => {
     setIsTouch(window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window);
@@ -95,6 +140,7 @@ const Header = () => {
 
   const displayName = profileDisplayName || user?.user_metadata?.full_name || user?.email?.split("@")[0] || "User";
   const isTopupActive = ["/nap-tien", "/nap-the", "/nap-ngan-hang"].some(p => currentPath.startsWith(p));
+  const isMobileCompact = isScrolled || isInputFocused;
 
   const NavPill = ({ icon: Icon, label, path, badge, active, onClick }: any) => (
     <button
@@ -114,23 +160,41 @@ const Header = () => {
   );
 
   return (
-    <header className="sticky top-0 z-50 bg-background shadow-sm">
+    <header className="sticky top-0 z-50 bg-background/95 backdrop-blur-md shadow-sm transition-all duration-200">
       {/* Top blue gradient bar */}
       <div className="brand-gradient text-white">
-        <div className="container mx-auto px-4 h-11 flex items-center justify-between">
+        <div
+          className={`container mx-auto px-3 sm:px-4 flex items-center justify-between transition-all duration-200 ${
+            isMobileCompact ? "h-8 md:h-11" : "h-9 md:h-11"
+          }`}
+        >
           <nav className="hidden sm:flex items-center gap-1 sm:gap-2 text-sm font-medium">
             <a href="/quy-dinh-nap-the" className="px-3 py-1.5 hover:bg-white/15 rounded-md transition-colors">Chính sách</a>
             <a href="/faq" className="px-3 py-1.5 hover:bg-white/15 rounded-md transition-colors">FAQ</a>
             <a href="/faq" className="px-3 py-1.5 hover:bg-white/15 rounded-md transition-colors">Liên Hệ</a>
           </nav>
-          <div className="flex items-center gap-2">
-            <button className="flex items-center gap-1.5 px-2 sm:px-3 h-8 rounded-full bg-white/15 hover:bg-white/25 text-sm font-medium transition-colors">
-              <Globe className="w-3.5 h-3.5" /> Vietnamese <ChevronDown className="w-3 h-3" />
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              className={`flex items-center gap-1 px-2 sm:px-3 rounded-full bg-white/15 hover:bg-white/25 font-medium transition-all ${
+                isMobileCompact ? "h-6 text-xs md:h-8 md:text-sm" : "h-7 text-xs md:h-8 md:text-sm"
+              }`}
+            >
+              <Globe className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> Vietnamese <ChevronDown className="w-3 h-3" />
             </button>
-            <button className="flex items-center gap-1.5 px-2 sm:px-3 h-8 rounded-full bg-white/15 hover:bg-white/25 text-sm font-medium transition-colors">
-              <Coins className="w-3.5 h-3.5" /> VND <ChevronDown className="w-3 h-3" />
+            <button
+              className={`flex items-center gap-1 px-2 sm:px-3 rounded-full bg-white/15 hover:bg-white/25 font-medium transition-all ${
+                isMobileCompact ? "h-6 text-xs md:h-8 md:text-sm" : "h-7 text-xs md:h-8 md:text-sm"
+              }`}
+            >
+              <Coins className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> VND <ChevronDown className="w-3 h-3" />
             </button>
-            <div className="[&_button]:!bg-white/15 [&_button:hover]:!bg-white/25 [&_button]:!text-white [&_button]:!border-0 [&_button]:!rounded-full [&_button]:!h-8 [&_button]:!w-8">
+            <div
+              className={`[&_button]:!bg-white/15 [&_button:hover]:!bg-white/25 [&_button]:!text-white [&_button]:!border-0 [&_button]:!rounded-full transition-all ${
+                isMobileCompact
+                  ? "[&_button]:!h-6 [&_button]:!w-6 md:[&_button]:!h-8 md:[&_button]:!w-8"
+                  : "[&_button]:!h-7 [&_button]:!w-7 md:[&_button]:!h-8 md:[&_button]:!w-8"
+              }`}
+            >
               <ThemeToggle />
             </div>
           </div>
@@ -139,17 +203,29 @@ const Header = () => {
 
       {/* Middle row: logo, search, actions */}
       <div className="bg-background border-b border-border/50">
-        <div className="container mx-auto px-4 py-4 flex items-center gap-4">
+        <div
+          className={`container mx-auto px-3 sm:px-4 flex items-center gap-2 sm:gap-4 transition-all duration-200 ${
+            isMobileCompact ? "py-1.5 md:py-4" : "py-2.5 md:py-4"
+          }`}
+        >
           <a href="/" className="shrink-0">
             {logoUrl ? (
               <img
                 src={logoUrl}
                 alt="Logo"
-                className="h-14 w-14 sm:h-16 sm:w-16 rounded-xl object-cover shadow-md"
+                className={`rounded-xl object-cover shadow-md transition-all duration-200 ${
+                  isMobileCompact ? "h-9 w-9 md:h-16 md:w-16" : "h-11 w-11 sm:h-14 sm:w-14 md:h-16 md:w-16"
+                }`}
                 onError={() => setLogoUrl(null)}
               />
             ) : (
-              <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-xl brand-gradient flex items-center justify-center text-white font-display text-xl shadow-md">SK</div>
+              <div
+                className={`rounded-xl brand-gradient flex items-center justify-center text-white font-display shadow-md transition-all duration-200 ${
+                  isMobileCompact ? "h-9 w-9 text-sm md:h-16 md:w-16 md:text-xl" : "h-11 w-11 text-base sm:h-14 sm:w-14 md:h-16 md:w-16 md:text-xl"
+                }`}
+              >
+                SK
+              </div>
             )}
           </a>
 
@@ -168,29 +244,60 @@ const Header = () => {
             </div>
           </form>
 
-          <div className="flex items-center gap-2 ml-auto">
-            <button onClick={() => navigate("/lich-su-mua")} title="Đơn hàng" className="header-compact-hide h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">
-              <ShoppingCart className="w-5 h-5 text-foreground/70" />
+          <div className="flex items-center gap-1.5 sm:gap-2 ml-auto">
+            <button
+              onClick={() => navigate("/lich-su-mua")}
+              title="Đơn hàng"
+              className={`header-compact-hide rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-all ${
+                isMobileCompact ? "h-9 w-9 md:h-11 md:w-11" : "h-10 w-10 md:h-11 md:w-11"
+              }`}
+            >
+              <ShoppingCart className="w-4 h-4 md:w-5 md:h-5 text-foreground/70" />
             </button>
-            <button onClick={() => navigate("/trang-ca-nhan")} title="Yêu thích" className="header-compact-hide h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">
-              <Heart className="w-5 h-5 text-foreground/70" />
+            <button
+              onClick={() => navigate("/trang-ca-nhan")}
+              title="Yêu thích"
+              className={`header-compact-hide rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-all ${
+                isMobileCompact ? "h-9 w-9 md:h-11 md:w-11" : "h-10 w-10 md:h-11 md:w-11"
+              }`}
+            >
+              <Heart className="w-4 h-4 md:w-5 md:h-5 text-foreground/70" />
             </button>
-            <a href="https://discord.gg/shopkietz" target="_blank" rel="noopener" title="Hỗ trợ" className="h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">
-              <MessageCircle className="w-5 h-5 text-foreground/70" />
+            <a
+              href="https://discord.gg/shopkietz"
+              target="_blank"
+              rel="noopener"
+              title="Hỗ trợ"
+              className={`rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-all ${
+                isMobileCompact ? "h-9 w-9 md:h-11 md:w-11" : "h-10 w-10 md:h-11 md:w-11"
+              }`}
+            >
+              <MessageCircle className="w-4 h-4 md:w-5 md:h-5 text-foreground/70" />
             </a>
 
             {user ? (
               <div className="relative" ref={userMenuRef} onMouseEnter={isTouch ? undefined : () => { clearHoverTimer(userMenuTimer); setUserMenuOpen(true); }} onMouseLeave={isTouch ? undefined : () => delayClose(userMenuTimer, setUserMenuOpen)}>
-                <button onClick={() => setUserMenuOpen(!userMenuOpen)} className="flex items-center gap-2.5 pl-1.5 pr-3 h-11 rounded-full border border-border bg-card hover:bg-muted transition-colors">
+                <button
+                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  className={`flex items-center gap-2 pl-1.5 pr-2.5 sm:pr-3 rounded-full border border-border bg-card hover:bg-muted transition-all ${
+                    isMobileCompact ? "h-9 md:h-11" : "h-10 md:h-11"
+                  }`}
+                >
                   {!avatarFailed && avatarUrl ? (
                     <img
                       src={avatarUrl}
                       alt={displayName}
-                      className="w-9 h-9 rounded-full object-cover shrink-0"
+                      className={`rounded-full object-cover shrink-0 transition-all ${
+                        isMobileCompact ? "w-7 h-7 md:w-9 md:h-9" : "w-8 h-8 md:w-9 md:h-9"
+                      }`}
                       onError={() => setAvatarFailed(true)}
                     />
                   ) : (
-                    <div className="w-9 h-9 rounded-full brand-gradient flex items-center justify-center text-white text-sm font-bold shrink-0">
+                    <div
+                      className={`rounded-full brand-gradient flex items-center justify-center text-white text-xs md:text-sm font-bold shrink-0 transition-all ${
+                        isMobileCompact ? "w-7 h-7 md:w-9 md:h-9" : "w-8 h-8 md:w-9 md:h-9"
+                      }`}
+                    >
                       {displayName.charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -220,62 +327,122 @@ const Header = () => {
                 )}
               </div>
             ) : (
-              <a href="/dang-nhap" className="flex items-center gap-2 px-4 h-11 brand-gradient rounded-xl font-semibold text-sm text-white hover:opacity-90 shadow-md">
+              <a
+                href="/dang-nhap"
+                className={`flex items-center gap-1.5 px-3 sm:px-4 brand-gradient rounded-xl font-semibold text-xs sm:text-sm text-white hover:opacity-90 shadow-md transition-all ${
+                  isMobileCompact ? "h-9 md:h-11" : "h-10 md:h-11"
+                }`}
+              >
                 <User className="w-4 h-4" /><span className="hidden sm:inline">Đăng nhập</span>
               </a>
             )}
 
-            <button onClick={() => setMobileOpen(!mobileOpen)} className="md:hidden h-11 w-11 rounded-xl border border-border bg-card flex items-center justify-center">
-              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            <button
+              onClick={() => setMobileOpen(!mobileOpen)}
+              className={`md:hidden rounded-xl border border-border bg-card flex items-center justify-center transition-all ${
+                isMobileCompact ? "h-9 w-9" : "h-10 w-10"
+              }`}
+            >
+              {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile balance, between utility actions and product search */}
-        <div className="md:hidden px-4 pb-3">
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Wallet className="size-4" aria-hidden="true" />
+        {/* Mobile balance: thu gọn phía trên & tự thu nhỏ lại khi người dùng lướt xuống */}
+        <div
+          className={`md:hidden px-3 transition-all duration-200 ${
+            isMobileCompact ? "pb-1.5" : "pb-2"
+          }`}
+        >
+          <div
+            className={`flex items-center justify-between gap-2 rounded-xl border border-border bg-card transition-all duration-200 ${
+              isMobileCompact ? "px-2.5 py-1.5 shadow-none" : "px-3 py-2 shadow-sm"
+            }`}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className={`flex shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-all duration-200 ${
+                  isMobileCompact ? "size-7" : "size-8"
+                }`}
+              >
+                <Wallet className={isMobileCompact ? "size-3.5" : "size-4"} aria-hidden="true" />
               </span>
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">Số dư tài khoản</p>
+              <div className="min-w-0 leading-tight">
+                {!isMobileCompact && (
+                  <p className="text-[11px] font-medium text-muted-foreground">Số dư tài khoản</p>
+                )}
                 {user ? (
-                  <p className="truncate text-sm font-bold text-foreground">{(balance ?? 0).toLocaleString("vi-VN")}đ</p>
+                  <p
+                    className={`truncate font-bold text-foreground transition-all duration-200 ${
+                      isMobileCompact ? "text-xs" : "text-sm"
+                    }`}
+                  >
+                    {isMobileCompact && (
+                      <span className="font-normal text-muted-foreground mr-1">Số dư:</span>
+                    )}
+                    <span className="text-primary font-mono">
+                      {(balance ?? 0).toLocaleString("vi-VN")}đ
+                    </span>
+                  </p>
                 ) : (
-                  <p className="text-sm font-semibold text-foreground">Đăng nhập để xem số dư</p>
+                  <p
+                    className={`truncate font-semibold text-foreground transition-all duration-200 ${
+                      isMobileCompact ? "text-xs" : "text-xs sm:text-sm"
+                    }`}
+                  >
+                    {isMobileCompact ? "Chưa đăng nhập" : "Đăng nhập để xem số dư"}
+                  </p>
                 )}
               </div>
             </div>
             <a
               href={user ? "/nap-ngan-hang" : "/dang-nhap"}
-              className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+              className={`shrink-0 rounded-lg bg-primary font-semibold text-primary-foreground transition-all duration-200 hover:opacity-90 ${
+                isMobileCompact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs"
+              }`}
             >
               {user ? "Nạp tiền" : "Đăng nhập"}
             </a>
           </div>
         </div>
 
-        {/* Mobile search */}
-        <form onSubmit={handleSearch} className="md:hidden px-4 pb-3">
+        {/* Mobile search: cũng tự thu gọn khi cuộn xuống */}
+        <form
+          onSubmit={handleSearch}
+          className={`md:hidden px-3 transition-all duration-200 ${
+            isMobileCompact ? "pb-1.5" : "pb-2.5"
+          }`}
+        >
           <div className="relative">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm kiếm sản phẩm..."
-              className="w-full h-11 bg-muted/60 rounded-full pl-5 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className={`w-full bg-muted/60 rounded-full pl-4 pr-10 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all duration-200 ${
+                isMobileCompact ? "h-8" : "h-10"
+              }`}
             />
-            <button type="submit" className="absolute right-1.5 top-1.5 h-8 w-8 rounded-full brand-gradient flex items-center justify-center">
-              <Search className="w-4 h-4 text-white" />
+            <button
+              type="submit"
+              aria-label="Tìm kiếm"
+              className={`absolute right-1 rounded-full brand-gradient flex items-center justify-center transition-all duration-200 ${
+                isMobileCompact ? "top-1 h-6 w-6" : "top-1 h-8 w-8"
+              }`}
+            >
+              <Search className={isMobileCompact ? "w-3 h-3 text-white" : "w-3.5 h-3.5 text-white"} />
             </button>
           </div>
         </form>
       </div>
 
       {/* Bottom nav row */}
-      <div className="bg-background border-b border-border">
-        <div className="container mx-auto px-4 py-3 flex items-center justify-between gap-4 flex-wrap">
+      <div
+        className={`bg-background border-b border-border transition-all duration-200 ${
+          !mobileOpen ? "hidden md:block" : "block"
+        }`}
+      >
+        <div className="container mx-auto px-4 py-2.5 md:py-3 flex items-center justify-between gap-4 flex-wrap">
           <nav className={`${mobileOpen ? "flex flex-col w-full" : "hidden"} md:flex md:flex-row md:items-center gap-1`}>
             <NavPill icon={Home} label="Trang chủ" path="/" active={currentPath === "/"} />
             <div className="relative" ref={productRef} onMouseEnter={isTouch ? undefined : () => { clearHoverTimer(productTimer); setProductOpen(true); }} onMouseLeave={isTouch ? undefined : () => delayClose(productTimer, setProductOpen)}>
