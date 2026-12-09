@@ -27,6 +27,7 @@ import ResetPassword from "./pages/ResetPassword";
 import ChangePassword from "./pages/ChangePassword";
 import BoostHistory from "./pages/BoostHistory";
 import RobuxAuto from "./pages/RobuxAuto";
+import Referral from "./pages/Referral";
 import ClickSparkle from "./components/ClickSparkle";
 import TopupNotifier from "./components/TopupNotifier";
 import KietzBadge from "./components/KietzBadge";
@@ -99,6 +100,8 @@ const App = () => (
             <Route path="/lich-su-mua" element={<PurchaseHistory />} />
             <Route path="/bien-dong-so-du" element={<BalanceHistory />} />
             <Route path="/dang-nhap" element={<Auth />} />
+            <Route path="/dang-ky" element={<Auth />} />
+            <Route path="/gioi-thieu" element={<Referral />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/don-hang/:id" element={<OrderDetail />} />
             <Route path="/san-pham/:id" element={<ProductDetail />} />
