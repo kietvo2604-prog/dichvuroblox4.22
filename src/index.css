@@ -542,3 +542,16 @@
     display: none;
   }
 }
+/* Mặc định thu nhỏ ~75% trên màn hình máy tính khi vừa vào web */
+@media (min-width: 768px) {
+  body {
+    zoom: 0.75;
+  }
+}
+
+/* Giữ nguyên tỷ lệ bình thường trên điện thoại */
+@media (max-width: 767px) {
+  body {
+    zoom: 1;
+  }
+}
