@@ -6,6 +6,8 @@ import { useToast } from "@/hooks/use-toast";
 type Profile = {
   id: string;
   user_id: string;
+  username?: string | null;
+  email?: string | null;
   display_name: string | null;
   balance: number;
   created_at: string;
@@ -19,11 +21,19 @@ const AdminUsers = () => {
 
   const fetchUsers = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("profiles")
       .select("*")
       .order("display_name", { ascending: true, nullsFirst: false });
-    setUsers(data || []);
+
+    if (error) {
+      toast({
+        title: "Không tải được danh sách người dùng",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+    setUsers((data as Profile[]) || []);
     setLoading(false);
   };
 
@@ -58,11 +68,34 @@ const AdminUsers = () => {
     await fetchUsers();
   };
 
-  const filtered = users.filter((u) =>
-    (u.display_name || "").toLowerCase().includes(search.toLowerCase())
-  );
+  const handleSendResetEmail = async (u: Profile) => {
+    const emailInput = prompt(
+      "Nhập email người dùng để gửi link đổi mật khẩu:",
+      u.email || ""
+    );
+    const targetEmail = (emailInput || "").trim();
+    if (!targetEmail) return;
 
-  const formatVND = (n: number) => n.toLocaleString("vi-VN") + "đ";
+    const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, {
+      redirectTo: window.location.origin + "/dang-nhap",
+    });
+    if (error) {
+      toast({ title: "Lỗi", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "✅ Đã gửi link đổi mật khẩu!" });
+    }
+  };
+
+  const q = search.trim().toLowerCase();
+  const filtered = users.filter((u) => {
+    if (!q) return true;
+    const displayName = (u.display_name || "").toLowerCase();
+    const username = (u.username || "").toLowerCase();
+    const email = (u.email || "").toLowerCase();
+    return displayName.includes(q) || username.includes(q) || email.includes(q);
+  });
+
+  const formatVND = (n: number) => Number(n || 0).toLocaleString("vi-VN") + "đ";
 
   return (
     <div className="min-w-0 space-y-4">
@@ -75,13 +108,13 @@ const AdminUsers = () => {
         </span>
       </div>
 
-      <div className="relative w-full max-w-sm">
+      <div className="relative w-full max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Tìm người dùng..."
+          placeholder="Tìm theo username, email hoặc tên hiển thị..."
           className="w-full bg-muted border border-border rounded-lg py-2 pl-9 pr-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:neon-border transition-all text-sm"
         />
       </div>
@@ -94,16 +127,26 @@ const AdminUsers = () => {
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-            Không có người dùng
+            Không tìm thấy người dùng phù hợp
           </div>
         ) : (
           filtered.map((u) => (
             <article key={u.id} className="rounded-xl border border-border bg-card p-3 neon-card">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="truncate text-sm font-semibold text-foreground">
-                    {u.display_name || "Người dùng"}
+                    {u.display_name || u.username || "Người dùng"}
                   </h2>
+                  {u.username && (
+                    <p className="truncate text-[11px] font-mono text-primary">
+                      @{u.username}
+                    </p>
+                  )}
+                  {u.email && (
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {u.email}
+                    </p>
+                  )}
                   <p className="text-[11px] text-muted-foreground">
                     Tham gia {new Date(u.created_at).toLocaleDateString("vi-VN")}
                   </p>
@@ -132,16 +175,7 @@ const AdminUsers = () => {
                   - Trừ
                 </button>
                 <button
-                  onClick={async () => {
-                    const email = prompt("Nhập email người dùng để gửi link đổi mật khẩu:");
-                    if (!email) return;
-                    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-                      redirectTo: window.location.origin + "/dang-nhap",
-                    });
-                    if (error)
-                      toast({ title: "Lỗi", description: error.message, variant: "destructive" });
-                    else toast({ title: "✅ Đã gửi link đổi mật khẩu!" });
-                  }}
+                  onClick={() => handleSendResetEmail(u)}
                   className="rounded-md border border-border bg-muted px-2 py-1.5 text-[11px] font-semibold text-foreground hover:bg-border"
                 >
                   <Mail className="mr-1 inline size-3" />
@@ -155,11 +189,11 @@ const AdminUsers = () => {
 
       {/* Giao diện Desktop: khung cuộn cố định chiều cao hiển thị 8 dòng người dùng */}
       <div className="hidden rounded-xl border border-border bg-card neon-card sm:block overflow-hidden">
-        <div className="max-h-[416px] overflow-y-auto overflow-x-auto">
+        <div className="max-h-[432px] overflow-y-auto overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur-sm border-b border-border">
               <tr>
-                <th className="text-left px-4 py-2.5 font-semibold text-foreground">Tên</th>
+                <th className="text-left px-4 py-2.5 font-semibold text-foreground">Tài khoản</th>
                 <th className="text-left px-4 py-2.5 font-semibold text-foreground">Số dư</th>
                 <th className="text-left px-4 py-2.5 font-semibold text-foreground">Ngày tạo</th>
                 <th className="text-right px-4 py-2.5 font-semibold text-foreground">Hành động</th>
@@ -175,18 +209,28 @@ const AdminUsers = () => {
               ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="text-center py-8 text-muted-foreground">
-                    Không có người dùng
+                    Không tìm thấy người dùng phù hợp
                   </td>
                 </tr>
               ) : (
                 filtered.map((u) => (
                   <tr key={u.id} className="border-b border-border hover:bg-muted/30 transition-colors">
-                    <td className="px-4 py-2 text-foreground font-medium">{u.display_name || "—"}</td>
-                    <td className="px-4 py-2 text-primary font-mono font-bold">{formatVND(u.balance)}</td>
-                    <td className="px-4 py-2 text-muted-foreground">
+                    <td className="px-4 py-2 text-foreground">
+                      <div className="font-medium leading-snug">
+                        {u.display_name || u.username || "—"}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-2">
+                        {u.username && <span className="font-mono text-primary">@{u.username}</span>}
+                        {u.email && <span>{u.email}</span>}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2 text-primary font-mono font-bold whitespace-nowrap">
+                      {formatVND(u.balance)}
+                    </td>
+                    <td className="px-4 py-2 text-muted-foreground whitespace-nowrap">
                       {new Date(u.created_at).toLocaleDateString("vi-VN")}
                     </td>
-                    <td className="px-4 py-2 text-right">
+                    <td className="px-4 py-2 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           onClick={() => {
@@ -207,20 +251,7 @@ const AdminUsers = () => {
                           - Trừ tiền
                         </button>
                         <button
-                          onClick={async () => {
-                            const email = prompt("Nhập email người dùng để gửi link đổi mật khẩu:");
-                            if (!email) return;
-                            const { error } = await supabase.auth.resetPasswordForEmail(email, {
-                              redirectTo: window.location.origin + "/dang-nhap",
-                            });
-                            if (error)
-                              toast({
-                                title: "Lỗi",
-                                description: error.message,
-                                variant: "destructive",
-                              });
-                            else toast({ title: "✅ Đã gửi link đổi mật khẩu!" });
-                          }}
+                          onClick={() => handleSendResetEmail(u)}
                           className="px-2.5 py-1 text-xs font-semibold bg-muted text-foreground border border-border rounded-md hover:bg-border transition-colors"
                         >
                           <Mail className="w-3 h-3 inline mr-1" />
