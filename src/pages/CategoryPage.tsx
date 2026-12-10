@@ -5,6 +5,7 @@ import TopBar from "@/components/TopBar";
 import Footer from "@/components/Footer";
 import ProductCard from "@/components/ProductCard";
 import { supabase } from "@/integrations/supabase/client";
+import { useStorePrefs } from "@/contexts/StorePrefsContext";
 import { ArrowLeft, Loader2, PackageOpen } from "lucide-react";
 
 type Category = { id: string; name: string; slug: string; image_url: string | null };
@@ -22,6 +23,7 @@ type Product = {
 
 const CategoryPage = () => {
   const { slug } = useParams<{ slug: string }>();
+  const { formatPrice, t } = useStorePrefs();
   const [category, setCategory] = useState<Category | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,7 +55,7 @@ const CategoryPage = () => {
       <Header />
       <main className="flex-1 container mx-auto px-4 py-6 space-y-6">
         <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="w-4 h-4" /> Về trang chủ
+          <ArrowLeft className="w-4 h-4" /> {t("Về trang chủ", "Back to Home")}
         </Link>
 
         {/* Category header */}
@@ -67,12 +69,12 @@ const CategoryPage = () => {
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">Danh mục</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">{t("Danh mục", "Category")}</p>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground truncate">
-                {category?.name || "Danh mục không tồn tại"}
+                {category?.name ? t(category.name) : t("Danh mục không tồn tại", "Category not found")}
               </h1>
               <p className="text-sm text-muted-foreground mt-1">
-                {loading ? "Đang tải..." : `${products.length} sản phẩm`}
+                {loading ? t("Đang tải...", "Loading...") : `${products.length} ${t("sản phẩm", "products")}`}
               </p>
             </div>
           </div>
@@ -83,7 +85,7 @@ const CategoryPage = () => {
         ) : products.length === 0 ? (
           <div className="text-center py-16 text-muted-foreground">
             <PackageOpen className="w-12 h-12 mx-auto mb-3 opacity-40" />
-            Danh mục này chưa có sản phẩm nào.
+            {t("Danh mục này chưa có sản phẩm nào.", "No products in this category yet.")}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
@@ -92,7 +94,7 @@ const CategoryPage = () => {
                 key={p.id}
                 id={p.id}
                 name={p.name}
-                price={p.price.toLocaleString("vi-VN") + "đ"}
+                price={formatPrice(p.price)}
                 numericPrice={p.price}
                 stock={p.stock}
                 description={p.description || ""}
