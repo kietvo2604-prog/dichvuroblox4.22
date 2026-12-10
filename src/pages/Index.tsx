@@ -46,14 +46,46 @@ const extractSettingText = (raw: unknown): string => {
   return String(raw).trim();
 };
 
-const renderLineWithLinks = (line: string) => {
-  const urlRegex = /(https?:\/\/[^\s]+)/g;
-  const parts = line.split(urlRegex);
-  return parts.map((part, i) => {
+const sanitizeHtml = (html: string): string => {
+  return html
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/javascript:/gi, "");
+};
+
+const hasHtmlTags = (text: string): boolean => /<[a-z][\s\S]*>/i.test(text);
+
+const renderFormattedLine = (line: string, t: (vi: string, en?: string) => string) => {
+  const tokenRegex = /(\[[^\]]+\]\([^\s)]+\)|https?:\/\/[^\s]+)/g;
+  const parts = line.split(tokenRegex);
+
+  return parts.map((part, idx) => {
+    const mdMatch = part.match(/^\[([^\]]+)\]\(([^\s)]+)\)$/);
+    if (mdMatch) {
+      const label = mdMatch[1];
+      const href = mdMatch[2];
+      const isExternal = /^https?:\/\//.test(href);
+      return isExternal ? (
+        <a
+          key={idx}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary underline underline-offset-2"
+        >
+          {t(label)}
+        </a>
+      ) : (
+        <a key={idx} href={href} className="text-primary underline underline-offset-2">
+          {t(label)}
+        </a>
+      );
+    }
+
     if (/^https?:\/\//.test(part)) {
       return (
         <a
-          key={i}
+          key={idx}
           href={part}
           target="_blank"
           rel="noopener noreferrer"
@@ -63,7 +95,8 @@ const renderLineWithLinks = (line: string) => {
         </a>
       );
     }
-    return <Fragment key={i}>{part}</Fragment>;
+
+    return <Fragment key={idx}>{t(part)}</Fragment>;
   });
 };
 
@@ -111,15 +144,17 @@ const Index = () => {
     return grouped;
   }, [products]);
 
+  const isHtmlDescription = useMemo(() => hasHtmlTags(shopDescription), [shopDescription]);
+
   const descriptionLines = useMemo(
     () =>
-      shopDescription
+      !isHtmlDescription && shopDescription
         ? shopDescription
             .split(/\r?\n/)
             .map((line) => line.trim())
             .filter(Boolean)
         : [],
-    [shopDescription]
+    [shopDescription, isHtmlDescription]
   );
 
   return (
@@ -132,10 +167,15 @@ const Index = () => {
           aria-label={t("Thông báo cửa hàng", "Store announcement")}
           className="storefront-announcement rounded-lg border border-border bg-card px-5 py-4 shadow-sm"
         >
-          {descriptionLines.length > 0 ? (
+          {isHtmlDescription ? (
+            <div
+              className="text-sm font-bold uppercase leading-relaxed text-foreground sm:text-base"
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(shopDescription) }}
+            />
+          ) : descriptionLines.length > 0 ? (
             <div className="space-y-1 text-sm font-bold uppercase leading-relaxed text-foreground sm:text-base">
               {descriptionLines.map((line, idx) => (
-                <p key={idx}>{renderLineWithLinks(t(line))}</p>
+                <p key={idx}>{renderFormattedLine(line, t)}</p>
               ))}
             </div>
           ) : (
