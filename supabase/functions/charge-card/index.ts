@@ -41,8 +41,8 @@ serve(async (req) => {
       .eq("key", "charge_card_api")
       .maybeSingle();
     const provider = apiSetting?.value === "thesieure" ? "thesieure" : "gachthefast";
-    const partnerId = provider === "thesieure" ? Deno.env.get("TSR_PARTNER_ID") : Deno.env.get("GTF_PARTNER_ID");
-    const partnerKey = provider === "thesieure" ? Deno.env.get("TSR_PARTNER_KEY") : Deno.env.get("GTF_PARTNER_KEY");
+    const partnerId = provider === "thesieure" ? Deno.env.get("TSR_PARTNER_ID") : Deno.env.get("MUATHETOT_PARTNER_ID");
+    const partnerKey = provider === "thesieure" ? Deno.env.get("TSR_PARTNER_KEY") : Deno.env.get("MUATHETOT_PARTNER_KEY");
     const endpoint = provider === "thesieure" ? "https://thesieure.com/chargingws/v2" : "https://muathetot.vn/chargingws/v2";
 
     if (!partnerId || !partnerKey) {

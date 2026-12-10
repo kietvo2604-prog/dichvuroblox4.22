@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
 const apis = [
-  { id: "gachthefast", name: "muathetot.vn", desc: "API hiện có, dùng GTF_PARTNER_ID và GTF_PARTNER_KEY." },
+  { id: "gachthefast", name: "muathetot.vn", desc: "API hiện có, dùng MUATHETOT_PARTNER_ID và MUATHETOT_PARTNER_KEY." },
   { id: "thesieure", name: "thesieure.com", desc: "API Thesieure, dùng TSR_PARTNER_ID và TSR_PARTNER_KEY." },
 ];
 
