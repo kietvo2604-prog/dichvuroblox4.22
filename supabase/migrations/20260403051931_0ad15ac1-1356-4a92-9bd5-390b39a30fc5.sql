@@ -15,5 +15,5 @@ INSERT INTO public.shop_settings (key, value) VALUES
   ('shop_title', 'SHOPKIETZ - SHOP ACC BLOX FRUITS, ACC RANDOM, ROBUX UY TÍN'),
   ('shop_subtitle_1', '🔥 Giao dịch tự động 24/7 – Mua là có ngay'),
   ('shop_subtitle_2', '🛡️ Bảo mật tuyệt đối – Cam kết uy tín'),
-  ('shop_subtitle_3', '💰 Giá cả học sinh – Chất lượng hàng đầu')
+  ('shop_subtitle_3', ' Giá cả học sinh – Chất lượng hàng đầu')
 ON CONFLICT (key) DO NOTHING;

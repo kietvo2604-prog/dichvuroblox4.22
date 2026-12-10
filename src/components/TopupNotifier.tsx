@@ -31,7 +31,7 @@ const TopupNotifier = () => {
           // Only trigger when status changes from pending to approved
           if (oldRecord.status === "pending" && newRecord.status === "approved") {
             const amount = newRecord.amount;
-            toast.success(`💰 Nạp tiền thành công!`, {
+            toast.success(` Nạp tiền thành công!`, {
               description: `Tài khoản đã được cộng ${amount?.toLocaleString("vi-VN")}đ`,
               duration: 8000,
             });

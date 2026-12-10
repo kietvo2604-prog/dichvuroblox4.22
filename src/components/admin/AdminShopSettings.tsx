@@ -125,7 +125,7 @@ const AdminShopSettings = () => {
             <button type="button" onClick={() => wrap('<span style="color:hsl(var(--primary));font-weight:700">', '</span>')} className="px-2 py-1 rounded hover:bg-card border border-border text-primary text-xs font-bold">Xanh</button>
           </div>
           <textarea id="shop-desc-ta" value={description} onChange={(e) => setDescription(e.target.value)} rows={6}
-            placeholder={"🔥 Giao dịch tự động 24/7\n🛡️ Bảo mật tuyệt đối\n💰 Giá cả học sinh"}
+            placeholder={"🔥 Giao dịch tự động 24/7\n🛡️ Bảo mật tuyệt đối\n Giá cả học sinh"}
             className="w-full bg-muted border border-border rounded-lg py-3 px-4 text-foreground focus:outline-none focus:border-primary transition-all text-sm leading-relaxed resize-y font-mono" />
         </div>
 
