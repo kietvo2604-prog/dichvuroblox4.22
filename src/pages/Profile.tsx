@@ -55,7 +55,7 @@ const Profile = () => {
       .eq("user_id", user.id);
     setSaving(false);
     if (error) toast({ title: "Lỗi", description: error.message, variant: "destructive" });
-    else toast({ title: "✅ Đã lưu thay đổi" });
+    else toast({ title: " Đã lưu thay đổi" });
   };
 
   if (authLoading || loading) {

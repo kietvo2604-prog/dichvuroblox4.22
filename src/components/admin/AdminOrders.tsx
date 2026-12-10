@@ -64,7 +64,7 @@ const AdminOrders = () => {
     if (error) {
       toast({ title: "Lỗi", description: "Không thể cập nhật.", variant: "destructive" });
     } else {
-      toast({ title: markCompleted ? "✅ Đã lưu tài khoản & duyệt hoàn thành đơn!" : "✅ Đã cập nhật thông tin tài khoản!" });
+      toast({ title: markCompleted ? " Đã lưu tài khoản & duyệt hoàn thành đơn!" : " Đã cập nhật thông tin tài khoản!" });
       setEditingAccInfo(false);
       setSelectedOrder({ ...selectedOrder, account_info: accInfoDraft, status: nextStatus });
       fetchOrders();
@@ -85,7 +85,7 @@ const AdminOrders = () => {
     toast({
       title:
         nextStatus === "completed"
-          ? "✅ Đã duyệt đơn sang Hoàn thành"
+          ? " Đã duyệt đơn sang Hoàn thành"
           : nextStatus === "pending"
           ? "⏳ Đã chuyển đơn về Chờ xử lý"
           : "❌ Đã chuyển đơn sang Đã hủy",

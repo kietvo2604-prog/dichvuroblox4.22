@@ -186,7 +186,7 @@ serve(async (req) => {
       console.log(`🎁 Đã chia 8% hoa hồng (${commissionEarned}đ) cho người giới thiệu của ${profile.display_name}`);
     }
 
-    console.log(`✅ SePay nạp thành công: ${canonicalCodeWithSpace} → ${profile.display_name} → +${creditAmount}đ`);
+    console.log(` SePay nạp thành công: ${canonicalCodeWithSpace} → ${profile.display_name} → +${creditAmount}đ`);
 
     return new Response(
       JSON.stringify({

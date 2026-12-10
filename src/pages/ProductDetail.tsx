@@ -166,7 +166,7 @@ const ProductDetail = () => {
     } else {
       setProduct({ ...product, ...editForm });
       setEditing(false);
-      toast({ title: "✅ Đã cập nhật sản phẩm!" });
+      toast({ title: " Đã cập nhật sản phẩm!" });
     }
   };
 
@@ -212,7 +212,7 @@ const ProductDetail = () => {
     }
 
     setBuying(false);
-    toast({ title: "✅ Mua hàng thành công!", description: `Mã đơn: ${result.order_code}` });
+    toast({ title: " Mua hàng thành công!", description: `Mã đơn: ${result.order_code}` });
     window.location.href = `/don-hang/${result.order_id}`;
   };
 
@@ -232,7 +232,7 @@ const ProductDetail = () => {
     const r = data as any;
     if (!r?.success) { toast({ title: "❌ " + (r?.error || "Đặt thất bại"), variant: "destructive" }); return; }
     setShowBoost(false);
-    toast({ title: "✅ Đã đặt dịch vụ cày thuê!", description: `Mã đơn: ${r.order_code}. Admin sẽ xử lý sớm.` });
+    toast({ title: " Đã đặt dịch vụ cày thuê!", description: `Mã đơn: ${r.order_code}. Admin sẽ xử lý sớm.` });
     navigate("/lich-su-cay-thue");
   };
 

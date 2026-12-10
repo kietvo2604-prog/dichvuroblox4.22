@@ -135,7 +135,7 @@ const TopUp = () => {
     const { error: apiError } = await supabase.functions.invoke("charge-card", {
       body: { telco: telcoMap[selectedCard], code, serial, amount: selectedDenom, user_id: user.id, topup_request_id: insertData.id },
     });
-    toast({ title: apiError ? "⚠️ Đã gửi thẻ" : "✅ Đã gửi thẻ cào", description: "Thẻ đang được xử lý tự động. Vui lòng chờ kết quả." });
+    toast({ title: apiError ? "⚠️ Đã gửi thẻ" : " Đã gửi thẻ cào", description: "Thẻ đang được xử lý tự động. Vui lòng chờ kết quả." });
     const { data: newTopups } = await supabase.from("topup_requests").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10);
     setRecentTopups(newTopups || []);
     setSerial(""); setCode(""); setErrors({}); setSubmitting(false);
@@ -157,7 +157,7 @@ const TopUp = () => {
               <table className="w-full text-sm"><thead><tr className="bg-card border-b border-border"><th className="px-4 py-3 text-left">#</th><th className="px-4 py-3 text-left">Số tiền nạp lớn hơn hoặc bằng</th><th className="px-4 py-3 text-left">Khuyến mãi thêm</th></tr></thead><tbody>{[[1000000,15],[100000,10],[50000,6],[10000,5]].map((r,i)=><tr key={i} className="border-b border-border"><td className="px-4 py-3">{i+1}</td><td className="px-4 py-3 text-primary font-bold">{formatVND(r[0])}</td><td className="px-4 py-3 text-destructive font-bold">{r[1]}%</td></tr>)}</tbody></table>
             </section>
             
-            {/* ✅ CHỈ GIỮ SEPAY - ĐÃ XOÁ MB BANK VÀ ZALOPAY */}
+            {/*  CHỈ GIỮ SEPAY - ĐÃ XOÁ MB BANK VÀ ZALOPAY */}
             <section className="bg-card border border-border p-6 neon-card space-y-5">
               <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
                 <Landmark className="w-5 h-5 text-primary" /> Nạp tiền theo hoá đơn
@@ -177,7 +177,7 @@ const TopUp = () => {
                       onClick={() => handleCopy(sepayContent, "sepay")} 
                       className="px-5 py-2.5 galaxy-button rounded-lg text-primary-foreground text-sm font-bold mt-3"
                     >
-                      {copiedField === "sepay" ? "✅ Đã copy" : "📋 Copy nội dung"}
+                      {copiedField === "sepay" ? " Đã copy" : "📋 Copy nội dung"}
                     </button>
                   </div>
                   <div className="border-t border-border pt-4 mt-2 space-y-1">

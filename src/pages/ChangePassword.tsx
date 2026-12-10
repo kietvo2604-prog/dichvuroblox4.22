@@ -84,7 +84,7 @@ const ChangePassword = () => {
       return;
     }
 
-    toast({ title: "✅ Đã đổi mật khẩu thành công" });
+    toast({ title: " Đã đổi mật khẩu thành công" });
     setValues({ current: "", next: "", confirm: "" });
     navigate("/trang-ca-nhan");
   };

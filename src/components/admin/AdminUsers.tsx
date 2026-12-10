@@ -82,7 +82,7 @@ const AdminUsers = () => {
     if (error) {
       toast({ title: "Lỗi", description: error.message, variant: "destructive" });
     } else {
-      toast({ title: "✅ Đã gửi link đổi mật khẩu!" });
+      toast({ title: " Đã gửi link đổi mật khẩu!" });
     }
   };
 

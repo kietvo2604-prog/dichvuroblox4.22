@@ -90,7 +90,7 @@ const ProductCard = ({
       return;
     }
     setShowBoost(false);
-    toast({ title: "✅ Đã đặt dịch vụ cày thuê!", description: `Mã đơn: ${r.order_code}` });
+    toast({ title: " Đã đặt dịch vụ cày thuê!", description: `Mã đơn: ${r.order_code}` });
     window.location.href = "/lich-su-cay-thue";
   };
 
@@ -214,7 +214,7 @@ const ProductCard = ({
           <DialogContent className="sm:max-w-md" onPointerDownOutside={(e) => e.preventDefault()}>
             <DialogHeader>
               <DialogTitle className="text-primary flex items-center gap-2">
-                {purchasedIsPreOrder ? "⏳ Đơn hàng đang chờ xử lý" : "✅ Mua hàng thành công!"}
+                {purchasedIsPreOrder ? "⏳ Đơn hàng đang chờ xử lý" : " Mua hàng thành công!"}
               </DialogTitle>
               <DialogDescription>
                 {purchasedIsPreOrder

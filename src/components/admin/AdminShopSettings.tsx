@@ -57,7 +57,7 @@ const AdminShopSettings = () => {
     }
     window.dispatchEvent(new CustomEvent("shop-theme-change", { detail: shopTheme }));
     setSaving(false);
-    toast({ title: "✅ Đã lưu cài đặt shop!" });
+    toast({ title: " Đã lưu cài đặt shop!" });
   };
 
   // Insert HTML wrapper around current selection in textarea

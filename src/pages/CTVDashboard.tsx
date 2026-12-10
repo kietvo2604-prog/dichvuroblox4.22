@@ -146,7 +146,7 @@ const CTVDashboard = () => {
       }
     }
 
-    toast({ title: "✅ Đã thêm sản phẩm!" });
+    toast({ title: " Đã thêm sản phẩm!" });
     setForm({ name: "", description: "", price: 0, category: assignment?.assigned_categories[0] || "", image_url: "" });
     setAccountLines("");
     setShowForm(false);
@@ -168,7 +168,7 @@ const CTVDashboard = () => {
       .eq("is_sold", false);
     await supabase.from("products").update({ stock: count || 0 }).eq("id", productId);
 
-    toast({ title: `✅ Đã thêm ${lines.length} tài khoản!` });
+    toast({ title: ` Đã thêm ${lines.length} tài khoản!` });
     setNewAccountLines("");
     setAddAccountsProductId(null);
     setAddingAccounts(false);
@@ -193,7 +193,7 @@ const CTVDashboard = () => {
     if (!confirm("Xoá sản phẩm này?")) return;
     await supabase.from("product_accounts").delete().eq("product_id", productId);
     await supabase.from("products").delete().eq("id", productId);
-    toast({ title: "✅ Đã xoá sản phẩm!" });
+    toast({ title: " Đã xoá sản phẩm!" });
     fetchProducts();
   };
 

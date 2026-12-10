@@ -162,7 +162,7 @@ const PurchaseConfirmDialog = ({ open, onOpenChange, productName, price, numeric
             {codeError && <p className="text-xs text-destructive mt-1">{codeError}</p>}
             {discountInfo && (
               <p className="text-xs text-primary mt-1 font-semibold">
-                ✅ Giảm {discountInfo.discount_percent > 0 ? `${discountInfo.discount_percent}%` : ""}{discountInfo.discount_percent > 0 && discountInfo.discount_amount > 0 ? " + " : ""}{discountInfo.discount_amount > 0 ? formatVND(discountInfo.discount_amount) : ""}
+                 Giảm {discountInfo.discount_percent > 0 ? `${discountInfo.discount_percent}%` : ""}{discountInfo.discount_percent > 0 && discountInfo.discount_amount > 0 ? " + " : ""}{discountInfo.discount_amount > 0 ? formatVND(discountInfo.discount_amount) : ""}
               </p>
             )}
           </div>
