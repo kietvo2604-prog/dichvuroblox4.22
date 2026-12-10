@@ -4,6 +4,7 @@ import ProductSection from "@/components/ProductSection";
 import Footer from "@/components/Footer";
 import WelcomePopup from "@/components/WelcomePopup";
 import { supabase } from "@/integrations/supabase/client";
+import { useStorePrefs } from "@/contexts/StorePrefsContext";
 import { Loader2, Package } from "lucide-react";
 
 type Category = { id: string; name: string; slug: string; image_url: string | null; sort_order: number };
@@ -20,6 +21,7 @@ type Product = {
 };
 
 const Index = () => {
+  const { formatPrice, t } = useStorePrefs();
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -52,15 +54,22 @@ const Index = () => {
       <Header />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6">
-        <section aria-label="Thông báo cửa hàng" className="storefront-announcement rounded-lg border border-border bg-card px-5 py-4 shadow-sm">
+        <section aria-label={t("Thông báo cửa hàng", "Store announcement")} className="storefront-announcement rounded-lg border border-border bg-card px-5 py-4 shadow-sm">
           <p className="text-sm font-bold uppercase leading-relaxed text-foreground sm:text-base">
-            Đọc <a href="/quy-dinh-nap-the" className="text-primary underline underline-offset-2">chính sách</a> trước khi mua hàng.
+            {t("Đọc", "Read")}{" "}
+            <a href="/quy-dinh-nap-the" className="text-primary underline underline-offset-2">
+              {t("chính sách", "policies")}
+            </a>{" "}
+            {t("trước khi mua hàng.", "before purchasing.")}
             <br />
-            Hỗ trợ khách hàng: <a href="https://discord.gg/shopkietz" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">Discord ShopKietZ</a>
+            {t("Hỗ trợ khách hàng:", "Customer support:")}{" "}
+            <a href="https://discord.gg/shopkietz" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">
+              Discord ShopKietZ
+            </a>
           </p>
         </section>
 
-        <nav aria-label="Lọc theo danh mục" className="flex flex-wrap gap-2">
+        <nav aria-label={t("Lọc theo danh mục", "Filter by category")} className="flex flex-wrap gap-2">
           <button
             type="button"
             aria-pressed={selectedCategory === "all"}
@@ -72,7 +81,7 @@ const Index = () => {
             }`}
           >
             <Package className="h-4 w-4 shrink-0" />
-            <span>Tất cả</span>
+            <span>{t("Tất cả", "All")}</span>
           </button>
           {categories.map((category) => {
             const isSelected = selectedCategory === category.slug;
@@ -93,7 +102,7 @@ const Index = () => {
                 ) : (
                   <Package className="h-4 w-4 shrink-0" />
                 )}
-                <span>{category.name}</span>
+                <span>{t(category.name)}</span>
               </button>
             );
           })}
@@ -102,7 +111,7 @@ const Index = () => {
         {loading ? (
           <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
         ) : categories.length === 0 ? (
-          <p className="py-12 text-center text-muted-foreground">Chưa có danh mục nào.</p>
+          <p className="py-12 text-center text-muted-foreground">{t("Chưa có danh mục nào.", "No categories available.")}</p>
         ) : (
           <div className="space-y-6">
             {categories
@@ -112,12 +121,12 @@ const Index = () => {
                 return (
                   <section key={category.id} id={`category-${category.slug}`}>
                     <ProductSection
-                      title={category.name}
+                      title={t(category.name)}
                       imageUrl={category.image_url || undefined}
                       products={categoryProducts.map((product) => ({
                         id: product.id,
                         name: product.name,
-                        price: product.price.toLocaleString("vi-VN") + "đ",
+                        price: formatPrice(product.price),
                         numericPrice: product.price,
                         stock: product.stock,
                         description: product.description || "",
