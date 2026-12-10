@@ -45,7 +45,7 @@ const Footer = () => {
         </div>
 
         <div className="mt-8 pt-6 border-t border-border text-center text-xs text-muted-foreground">
-          © 2026 ShopKietZ. Uy tín tạo nên thương hiệu! 🎮
+          © 2026 ShopKietZ. Uy tín tạo nên thương hiệu! 
         </div>
       </div>
     </footer>

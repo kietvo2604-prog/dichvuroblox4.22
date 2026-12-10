@@ -6,7 +6,7 @@ const TopBar = () => {
       <div className="container mx-auto flex items-center justify-between text-sm">
         <div className="flex-1 overflow-hidden">
           <p className="font-semibold tracking-wide text-accent-foreground whitespace-nowrap animate-marquee">
-            🎮 ShopKietZ - Thiên đường ACC Roblox uy tín hàng đầu! &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 🎮 ShopKietZ - Thiên đường ACC Roblox uy tín hàng đầu!
+             ShopKietZ - Thiên đường ACC Roblox uy tín hàng đầu! &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;  ShopKietZ - Thiên đường ACC Roblox uy tín hàng đầu!
           </p>
         </div>
         <div className="hidden md:flex items-center gap-6 text-accent-foreground shrink-0 ml-4">
