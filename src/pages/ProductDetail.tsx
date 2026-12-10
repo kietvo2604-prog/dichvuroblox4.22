@@ -6,17 +6,17 @@ import Footer from "@/components/Footer";
 import AccountSidebar from "@/components/AccountSidebar";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useStorePrefs } from "@/contexts/StorePrefsContext";
 import { ArrowLeft, ShoppingCart, Loader2, AlertCircle, Clock, Pencil, Save, X, ImagePlus, CheckCircle2, ImageOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import PurchaseConfirmDialog from "@/components/PurchaseConfirmDialog";
 import BoostPurchaseDialog from "@/components/BoostPurchaseDialog";
 
-const formatVND = (n: number) => n.toLocaleString("vi-VN") + "đ";
-
 const IMAGE_URL_REGEX = /https?:\/\/[^\s]+\.(?:png|jpg|jpeg|gif|webp|svg)(?:\?[^\s]*)?/gi;
 const ZALO_PENDING_MESSAGE = "Vui lòng liên hệ zalo ad 0987672604 kèm mã đơn để được duyệt";
 
 const ProductImage = ({ src, alt }: { src?: string | null; alt: string }) => {
+  const { t } = useStorePrefs();
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
   useEffect(() => { setLoaded(false); setErrored(false); }, [src]);
@@ -26,7 +26,7 @@ const ProductImage = ({ src, alt }: { src?: string | null; alt: string }) => {
       {!src || errored ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
           <ImageOff className="w-10 h-10" />
-          <span className="text-xs">Không có ảnh</span>
+          <span className="text-xs">{t("Không có ảnh", "No image")}</span>
         </div>
       ) : (
         <>
@@ -49,6 +49,7 @@ const ProductImage = ({ src, alt }: { src?: string | null; alt: string }) => {
 };
 
 const DescriptionWithImages = ({ text }: { text: string }) => {
+  const { t } = useStorePrefs();
   const tokens: Array<{ type: "text" | "image"; value: string }> = [];
   let lastIndex = 0;
   const regex = new RegExp(IMAGE_URL_REGEX.source, "gi");
@@ -66,7 +67,7 @@ const DescriptionWithImages = ({ text }: { text: string }) => {
         if (tok.type === "image") {
           return (
             <a key={i} href={tok.value} target="_blank" rel="noopener noreferrer" className="block my-2">
-              <img src={tok.value} alt="Ảnh sản phẩm" className="max-w-full rounded-lg border border-border max-h-72 object-contain" />
+              <img src={tok.value} alt={t("Ảnh sản phẩm", "Product image")} className="max-w-full rounded-lg border border-border max-h-72 object-contain" />
             </a>
           );
         }
@@ -77,7 +78,7 @@ const DescriptionWithImages = ({ text }: { text: string }) => {
             {lines.map((line, j) => (
               <li key={j} className="flex items-start gap-2 text-sm text-foreground">
                 <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                <span className="leading-snug">{line}</span>
+                <span className="leading-snug">{t(line)}</span>
               </li>
             ))}
           </ul>
@@ -90,6 +91,7 @@ const DescriptionWithImages = ({ text }: { text: string }) => {
 const ProductDetail = () => {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { formatPrice, t } = useStorePrefs();
   const { toast } = useToast();
   const [product, setProduct] = useState<any>(null);
   const [soldCount, setSoldCount] = useState<number>(0);
@@ -162,17 +164,17 @@ const ProductDetail = () => {
     }).eq("id", product.id);
     setSaving(false);
     if (error) {
-      toast({ title: "Lỗi", description: "Không thể cập nhật sản phẩm.", variant: "destructive" });
+      toast({ title: t("Lỗi", "Error"), description: t("Không thể cập nhật sản phẩm.", "Could not update product."), variant: "destructive" });
     } else {
       setProduct({ ...product, ...editForm });
       setEditing(false);
-      toast({ title: " Đã cập nhật sản phẩm!" });
+      toast({ title: t("Đã cập nhật sản phẩm!", "Product updated!") });
     }
   };
 
   const handleBuy = async (quantity: number = 1, discountCode?: string) => {
     if (!user) {
-      toast({ title: "Vui lòng đăng nhập", variant: "destructive" });
+      toast({ title: t("Vui lòng đăng nhập", "Please sign in"), variant: "destructive" });
       return;
     }
     setBuying(true);
@@ -186,14 +188,14 @@ const ProductDetail = () => {
 
     if (error) {
       setBuying(false);
-      toast({ title: "Lỗi", description: error.message, variant: "destructive" });
+      toast({ title: t("Lỗi", "Error"), description: error.message, variant: "destructive" });
       return;
     }
 
     const result = data as any;
     if (!result.success) {
       setBuying(false);
-      toast({ title: " " + result.error, variant: "destructive" });
+      toast({ title: result.error || t("Mua hàng thất bại", "Purchase failed"), variant: "destructive" });
       return;
     }
 
@@ -204,22 +206,22 @@ const ProductDetail = () => {
         .eq("id", result.order_id);
       setBuying(false);
       toast({
-        title: "⏳ Đơn đang chờ xử lý",
-        description: `${ZALO_PENDING_MESSAGE} (Mã: ${result.order_code || result.order_id})`,
+        title: t("Đơn đang chờ xử lý", "Order pending"),
+        description: `${ZALO_PENDING_MESSAGE} (${t("Mã", "Code")}: ${result.order_code || result.order_id})`,
       });
       window.location.href = `/don-hang/${result.order_id}`;
       return;
     }
 
     setBuying(false);
-    toast({ title: " Mua hàng thành công!", description: `Mã đơn: ${result.order_code}` });
+    toast({ title: t("Mua hàng thành công!", "Purchase successful!"), description: `${t("Mã đơn", "Order ID")}: ${result.order_code}` });
     window.location.href = `/don-hang/${result.order_id}`;
   };
 
   const handleBoostBuy = async (username: string, password: string, note: string) => {
     if (!user) return;
     if (!username.trim() || !password.trim()) {
-      toast({ title: "Vui lòng nhập tài khoản và mật khẩu", variant: "destructive" });
+      toast({ title: t("Vui lòng nhập tài khoản và mật khẩu", "Please enter username and password"), variant: "destructive" });
       return;
     }
     setBuying(true);
@@ -228,11 +230,11 @@ const ProductDetail = () => {
       p_username: username, p_password: password, p_note: note,
     });
     setBuying(false);
-    if (error) { toast({ title: "Lỗi", description: error.message, variant: "destructive" }); return; }
+    if (error) { toast({ title: t("Lỗi", "Error"), description: error.message, variant: "destructive" }); return; }
     const r = data as any;
-    if (!r?.success) { toast({ title: " " + (r?.error || "Đặt thất bại"), variant: "destructive" }); return; }
+    if (!r?.success) { toast({ title: r?.error || t("Đặt thất bại", "Order failed"), variant: "destructive" }); return; }
     setShowBoost(false);
-    toast({ title: " Đã đặt dịch vụ cày thuê!", description: `Mã đơn: ${r.order_code}. Admin sẽ xử lý sớm.` });
+    toast({ title: t("Đã đặt dịch vụ cày thuê!", "Boosting order placed!"), description: `${t("Mã đơn", "Order ID")}: ${r.order_code}. Admin ${t("sẽ xử lý sớm.", "will process soon.")}` });
     navigate("/lich-su-cay-thue");
   };
 
@@ -246,8 +248,8 @@ const ProductDetail = () => {
         <TopBar /><Header />
         <main className="container mx-auto px-4 py-16 text-center">
           <AlertCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-muted-foreground mb-4">Không tìm thấy sản phẩm.</p>
-          <Link to="/" className="inline-block px-6 py-3 gradient-primary text-primary-foreground font-semibold rounded-lg text-sm">Về trang chủ</Link>
+          <p className="text-muted-foreground mb-4">{t("Không tìm thấy sản phẩm.", "Product not found.")}</p>
+          <Link to="/" className="inline-block px-6 py-3 gradient-primary text-primary-foreground font-semibold rounded-lg text-sm">{t("Về trang chủ", "Back to Home")}</Link>
         </main>
         <Footer />
       </div>
@@ -259,7 +261,7 @@ const ProductDetail = () => {
       <TopBar /><Header />
       <main className="container mx-auto px-4 py-8 space-y-6">
         <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="w-4 h-4" /> Quay lại cửa hàng
+          <ArrowLeft className="w-4 h-4" /> {t("Quay lại cửa hàng", "Back to store")}
         </Link>
 
         <div className="flex flex-col lg:flex-row gap-6 items-start">
@@ -269,7 +271,7 @@ const ProductDetail = () => {
             <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-lg animate-slide-up">
               {isAdmin && !editing && (
                 <div className="flex justify-end px-6 pt-4">
-                  <button onClick={() => setEditing(true)} className="p-1.5 rounded-lg bg-muted hover:bg-border transition-colors" title="Chỉnh sửa">
+                  <button onClick={() => setEditing(true)} className="p-1.5 rounded-lg bg-muted hover:bg-border transition-colors" title={t("Chỉnh sửa", "Edit")}>
                     <Pencil className="w-4 h-4 text-foreground" />
                   </button>
                 </div>
@@ -279,44 +281,44 @@ const ProductDetail = () => {
                 {editing ? (
                   <div className="space-y-4">
                     <div>
-                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">Tên sản phẩm</label>
+                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">{t("Tên sản phẩm", "Product name")}</label>
                       <input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                         className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all" />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-1 block">Giá (VNĐ)</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-1 block">{t("Giá (VNĐ)", "Price (VND)")}</label>
                         <input type="number" value={editForm.price} onChange={(e) => setEditForm({ ...editForm, price: Number(e.target.value) })}
                           className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all" />
                       </div>
                       <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-1 block">Kho hàng</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-1 block">{t("Kho hàng", "Stock")}</label>
                         <input type="number" value={editForm.stock} onChange={(e) => setEditForm({ ...editForm, stock: Number(e.target.value) })}
                           className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all" />
                       </div>
                     </div>
                     <div>
-                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">Danh mục</label>
+                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">{t("Danh mục", "Category")}</label>
                       <select value={editForm.category} onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
                         className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all">
-                        {["Blox Fruits", "Random", "Robux", "Gamepass", "Khác"].map((c) => <option key={c} value={c}>{c}</option>)}
+                        {["Blox Fruits", "Random", "Robux", "Gamepass", "Khác"].map((c) => <option key={c} value={c}>{t(c)}</option>)}
                       </select>
                     </div>
                     {editForm.product_type !== "boost" && (
                       <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-1 block">Tình trạng kho tài khoản</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-1 block">{t("Tình trạng kho tài khoản", "Account stock status")}</label>
                         <select
                           value={editForm.account_availability || "ready"}
                           onChange={(e) => setEditForm({ ...editForm, account_availability: e.target.value })}
                           className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm focus:outline-none focus:border-primary transition-all"
                         >
-                          <option value="ready">Tài khoản có sẵn</option>
-                          <option value="pre_order">Tài khoản chưa có sẵn</option>
+                          <option value="ready">{t("Tài khoản có sẵn", "Ready accounts")}</option>
+                          <option value="pre_order">{t("Tài khoản chưa có sẵn", "Pre-order accounts")}</option>
                         </select>
                       </div>
                     )}
                     <div>
-                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">Mô tả</label>
+                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">{t("Mô tả", "Description")}</label>
                       <textarea value={editForm.description || ""} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
                         onPaste={(e) => {
                           const text = e.clipboardData.getData("text");
@@ -335,7 +337,7 @@ const ProductDetail = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            const url = prompt("Nhập link ảnh (URL):");
+                            const url = prompt(t("Nhập link ảnh (URL):", "Enter image URL:"));
                             if (url && url.trim()) {
                               const current = editForm.description || "";
                               setEditForm({ ...editForm, description: current + (current ? "\n" : "") + url.trim() });
@@ -343,22 +345,22 @@ const ProductDetail = () => {
                           }}
                           className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors"
                         >
-                          <ImagePlus className="w-3 h-3" /> Chèn link ảnh
+                          <ImagePlus className="w-3 h-3" /> {t("Chèn link ảnh", "Insert image URL")}
                         </button>
-                        <span className="text-xs text-muted-foreground">Paste link ảnh trực tiếp vào mô tả</span>
+                        <span className="text-xs text-muted-foreground">{t("Paste link ảnh trực tiếp vào mô tả", "Paste image URL directly into description")}</span>
                       </div>
                     </div>
                     <div>
-                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">Thông tin tài khoản (Tk:Mk)</label>
+                      <label className="text-xs font-semibold text-muted-foreground mb-1 block">{t("Thông tin tài khoản (Tk:Mk)", "Account credentials (User:Pass)")}</label>
                       <textarea value={editForm.account_info || ""} onChange={(e) => setEditForm({ ...editForm, account_info: e.target.value })}
                         rows={3} placeholder="VD: username:password" className="w-full bg-muted border border-border rounded-lg py-2.5 px-4 text-foreground text-sm font-mono focus:outline-none focus:border-primary transition-all resize-none" />
                     </div>
                     <div className="flex gap-2">
                       <button onClick={handleSaveEdit} disabled={saving} className="flex items-center gap-2 px-5 py-2.5 gradient-primary text-primary-foreground rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50">
-                        <Save className="w-4 h-4" /> {saving ? "Đang lưu..." : "Lưu thay đổi"}
+                        <Save className="w-4 h-4" /> {saving ? t("Đang lưu...", "Saving...") : t("Lưu thay đổi", "Save changes")}
                       </button>
                       <button onClick={() => { setEditing(false); setEditForm(product); }} className="px-5 py-2.5 bg-muted text-muted-foreground rounded-lg text-sm font-semibold hover:bg-border transition-colors">
-                        <X className="w-4 h-4 inline mr-1" /> Huỷ
+                        <X className="w-4 h-4 inline mr-1" /> {t("Huỷ", "Cancel")}
                       </button>
                     </div>
                   </div>
@@ -385,38 +387,38 @@ const ProductDetail = () => {
                       )}
                     </div>
 
-                    <h1 className="font-display text-xl sm:text-2xl font-extrabold text-foreground leading-tight">{product.name}</h1>
+                    <h1 className="font-display text-xl sm:text-2xl font-extrabold text-foreground leading-tight">{t(product.name)}</h1>
 
                     <div className="flex flex-wrap gap-2">
-  <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-fuchsia-600 text-white text-xs font-bold shadow-sm">
-    Kho hàng: <span className="ml-1 font-extrabold">{product.product_type === "boost" ? "∞" : product.stock.toLocaleString("vi-VN")}</span>
-  </span>
-  <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-teal-500 text-white text-xs font-bold shadow-sm">
-    Đã bán: <span className="ml-1 font-extrabold">{soldCount}</span>
-  </span>
-  <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-muted text-foreground text-xs font-bold border border-border">
-    {product.category}
-  </span>
-  {product.product_type !== "boost" && product.stock > 0 && (
-    <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${isPreOrderAccount ? "bg-amber-500/15 text-amber-500 border-amber-500/30" : "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"}`}>
-      {isPreOrderAccount ? "Đợi giao" : "Có sẵn"}
-    </span>
-  )}
-  <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${product.product_type === "boost" ? "bg-accent/10 text-accent border-accent/30" : product.stock > 0 ? "bg-primary/10 text-primary border-primary/30" : "bg-destructive/10 text-destructive border-destructive/30"}`}>
-    {product.product_type === "boost" ? "Nhận đơn cày thuê" : product.stock > 0 ? "Còn hàng" : "Hết hàng"}
-  </span>
-</div>
+                      <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-fuchsia-600 text-white text-xs font-bold shadow-sm">
+                        {t("Kho hàng:", "In stock:")} <span className="ml-1 font-extrabold">{product.product_type === "boost" ? "∞" : product.stock.toLocaleString("vi-VN")}</span>
+                      </span>
+                      <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-teal-500 text-white text-xs font-bold shadow-sm">
+                        {t("Đã bán:", "Sold:")} <span className="ml-1 font-extrabold">{soldCount}</span>
+                      </span>
+                      <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-muted text-foreground text-xs font-bold border border-border">
+                        {t(product.category)}
+                      </span>
+                      {product.product_type !== "boost" && product.stock > 0 && (
+                        <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${isPreOrderAccount ? "bg-amber-500/15 text-amber-500 border-amber-500/30" : "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"}`}>
+                          {isPreOrderAccount ? t("Đợi giao", "Pre-order") : t("Có sẵn", "Ready")}
+                        </span>
+                      )}
+                      <span className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${product.product_type === "boost" ? "bg-accent/10 text-accent border-accent/30" : product.stock > 0 ? "bg-primary/10 text-primary border-primary/30" : "bg-destructive/10 text-destructive border-destructive/30"}`}>
+                        {product.product_type === "boost" ? t("Nhận đơn cày thuê", "Boosting available") : product.stock > 0 ? t("Còn hàng", "In stock") : t("Hết hàng", "Out of stock")}
+                      </span>
+                    </div>
 
                     {isPreOrderAccount && (
                       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-foreground">
-                        <b>Tài khoản chưa có sẵn:</b> {ZALO_PENDING_MESSAGE}.
+                        <b>{t("Tài khoản chưa có sẵn:", "Pre-order account:")}</b> {t(ZALO_PENDING_MESSAGE)}.
                       </div>
                     )}
 
                     {user ? (
-                      <div className="text-2xl sm:text-3xl font-extrabold text-primary">{formatVND(product.price)}</div>
+                      <div className="text-2xl sm:text-3xl font-extrabold text-primary">{formatPrice(product.price)}</div>
                     ) : (
-                      <Link to="/dang-nhap" className="inline-block text-base text-primary hover:underline italic">Đăng nhập để xem giá</Link>
+                      <Link to="/dang-nhap" className="inline-block text-base text-primary hover:underline italic">{t("Đăng nhập để xem giá", "Sign in to view price")}</Link>
                     )}
 
                     {descriptionText && (
@@ -427,7 +429,7 @@ const ProductDetail = () => {
 
                     {product.created_at && (
                       <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Clock className="w-3 h-3" /> Ngày đăng: {new Date(product.created_at).toLocaleString("vi-VN")}
+                        <Clock className="w-3 h-3" /> {t("Ngày đăng:", "Posted:")} {new Date(product.created_at).toLocaleString("vi-VN")}
                       </p>
                     )}
 
@@ -439,7 +441,7 @@ const ProductDetail = () => {
                             disabled={buying}
                             className="w-full py-3 gradient-primary text-primary-foreground rounded-xl text-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 shadow-md"
                           >
-                            <ShoppingCart className="w-5 h-5" /> ĐẶT CÀY THUÊ
+                            <ShoppingCart className="w-5 h-5" /> {t("ĐẶT CÀY THUÊ", "ORDER BOOSTING")}
                           </button>
                         ) : (
                           <button
@@ -448,16 +450,16 @@ const ProductDetail = () => {
                             className="w-full py-3 gradient-primary text-primary-foreground rounded-xl text-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 shadow-md"
                           >
                             <ShoppingCart className="w-5 h-5" />
-                            {product.stock <= 0 ? "HẾT HÀNG" : isPreOrderAccount ? "ĐẶT TRƯỚC TÀI KHOẢN" : "MUA NGAY"}
+                            {product.stock <= 0 ? t("HẾT HÀNG", "SOLD OUT") : isPreOrderAccount ? t("ĐẶT TRƯỚC TÀI KHOẢN", "PRE-ORDER ACCOUNT") : t("MUA NGAY", "BUY NOW")}
                           </button>
                         )
                       ) : (
                         <Link to="/dang-nhap" className="w-full py-3 gradient-primary text-primary-foreground rounded-xl text-sm font-bold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 shadow-md">
-                          <ShoppingCart className="w-5 h-5" /> ĐĂNG NHẬP ĐỂ MUA
+                          <ShoppingCart className="w-5 h-5" /> {t("ĐĂNG NHẬP ĐỂ MUA", "SIGN IN TO BUY")}
                         </Link>
                       )}
                       <Link to="/" className="w-full py-3 bg-muted text-foreground rounded-xl text-sm font-bold hover:bg-border transition-colors flex items-center justify-center gap-2 border border-border">
-                        <ArrowLeft className="w-5 h-5" /> QUAY LẠI
+                        <ArrowLeft className="w-5 h-5" /> {t("QUAY LẠI", "BACK")}
                       </Link>
                     </div>
                   </>
@@ -473,7 +475,7 @@ const ProductDetail = () => {
         open={showConfirm}
         onOpenChange={setShowConfirm}
         productName={product.name}
-        price={formatVND(product.price)}
+        price={formatPrice(product.price)}
         numericPrice={product.price}
         stock={product.stock}
         onConfirm={(qty, code) => handleBuy(qty, code)}
@@ -484,7 +486,7 @@ const ProductDetail = () => {
         open={showBoost}
         onOpenChange={setShowBoost}
         productName={product.name}
-        price={formatVND(product.price)}
+        price={formatPrice(product.price)}
         onConfirm={handleBoostBuy}
         buying={buying}
       />
