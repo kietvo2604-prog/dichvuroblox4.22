@@ -9,8 +9,8 @@ const ClickSparkle = () => {
       const sparkle = document.createElement("span");
       sparkle.className = "click-sparkle";
 
-      const angle = (360 / count) * i + (Math.random() - 0.5) * 30;
-      const distance = 20 + Math.random() * 25;
+      const angle = (360 / count) * i + (Math.random() - 0.5) * 25;
+      const distance = 8 + Math.random() * 12;
       const rad = (angle * Math.PI) / 180;
       const tx = Math.cos(rad) * distance;
       const ty = Math.sin(rad) * distance;
