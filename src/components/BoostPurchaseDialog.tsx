@@ -20,7 +20,7 @@ const BoostPurchaseDialog = ({ open, onOpenChange, productName, price, onConfirm
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-primary">🚀 Đặt dịch vụ cày thuê</DialogTitle>
+          <DialogTitle className="text-primary"> Đặt dịch vụ cày thuê</DialogTitle>
           <DialogDescription>{productName} — <span className="text-yellow-500 font-bold">{price}</span></DialogDescription>
         </DialogHeader>
         <div className="space-y-3">

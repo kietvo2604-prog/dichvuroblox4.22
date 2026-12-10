@@ -177,7 +177,7 @@ const TopUp = () => {
                       onClick={() => handleCopy(sepayContent, "sepay")} 
                       className="px-5 py-2.5 galaxy-button rounded-lg text-primary-foreground text-sm font-bold mt-3"
                     >
-                      {copiedField === "sepay" ? " Đã copy" : "📋 Copy nội dung"}
+                      {copiedField === "sepay" ? " Đã copy" : " Copy nội dung"}
                     </button>
                   </div>
                   <div className="border-t border-border pt-4 mt-2 space-y-1">
