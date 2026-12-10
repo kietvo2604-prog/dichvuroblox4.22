@@ -103,7 +103,7 @@ const CardRegulations = () => {
         <div className="bg-destructive/10 border border-destructive/30 rounded-xl p-5 flex items-start gap-3">
           <AlertTriangle className="w-6 h-6 text-destructive shrink-0" />
           <div>
-            <p className="font-bold text-destructive">⚠️ LƯU Ý QUAN TRỌNG</p>
+            <p className="font-bold text-destructive"> LƯU Ý QUAN TRỌNG</p>
             <p className="text-sm text-destructive/80 mt-1">
               Nhập sai mệnh giá thẻ cào sẽ bị mất thẻ hoặc trừ 50% giá trị. Vui lòng kiểm tra kỹ trước khi nạp.
               Shop không chịu trách nhiệm cho các trường hợp nhập sai thông tin thẻ.

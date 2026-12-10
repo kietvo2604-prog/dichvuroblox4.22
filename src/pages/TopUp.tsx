@@ -135,7 +135,7 @@ const TopUp = () => {
     const { error: apiError } = await supabase.functions.invoke("charge-card", {
       body: { telco: telcoMap[selectedCard], code, serial, amount: selectedDenom, user_id: user.id, topup_request_id: insertData.id },
     });
-    toast({ title: apiError ? "⚠️ Đã gửi thẻ" : " Đã gửi thẻ cào", description: "Thẻ đang được xử lý tự động. Vui lòng chờ kết quả." });
+    toast({ title: apiError ? " Đã gửi thẻ" : " Đã gửi thẻ cào", description: "Thẻ đang được xử lý tự động. Vui lòng chờ kết quả." });
     const { data: newTopups } = await supabase.from("topup_requests").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10);
     setRecentTopups(newTopups || []);
     setSerial(""); setCode(""); setErrors({}); setSubmitting(false);
