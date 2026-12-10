@@ -78,7 +78,7 @@ const Referral = () => {
     await navigator.clipboard.writeText(text);
     if (type === "code") {
       setCopiedCode(true);
-      toast.success(t("Đã sao chép mã giới thiệu 8 ký tự!", "Copied 8-character referral code!"));
+      toast.success(t("Đã sao chép mã giới thiệu !", "Copied referral code!"));
       setTimeout(() => setCopiedCode(false), 1800);
     } else {
       setCopiedLink(true);
@@ -106,7 +106,7 @@ const Referral = () => {
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground">
                 {t(
-                  "Mỗi tài khoản có mã 8 ký tự riêng. Khi người đăng ký qua link của bạn nạp tiền, bạn nhận ngay",
+                  "Mỗi tài khoản có mã . Khi người đăng ký qua link của bạn nạp tiền, bạn nhận ngay",
                   "Each account gets an 8-character code. When referred users top up, you earn"
                 )}{" "}
                 <b>8%</b> {t("giá trị nạp.", "of the top-up amount.")}
