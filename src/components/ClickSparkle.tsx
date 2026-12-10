@@ -1,43 +1,39 @@
 import { useEffect, useCallback } from "react";
 
 const ClickSparkle = () => {
-  const handleClick = useCallback((e: MouseEvent) => {
+  const handlePointerDown = useCallback((e: PointerEvent) => {
     if (!e.isTrusted) return;
 
-    const count = 8;
-    for (let i = 0; i < count; i++) {
-      const sparkle = document.createElement("span");
-      sparkle.className = "click-sparkle";
+    const ring = document.createElement("span");
+    ring.style.position = "fixed";
+    ring.style.left = `${e.clientX}px`;
+    ring.style.top = `${e.clientY}px`;
+    ring.style.width = "14px";
+    ring.style.height = "14px";
+    ring.style.borderRadius = "9999px";
+    ring.style.border = "2px solid hsl(var(--primary))";
+    ring.style.transform = "translate(-50%, -50%) scale(0.5)";
+    ring.style.opacity = "0.9";
+    ring.style.pointerEvents = "none";
+    ring.style.zIndex = "99999";
+    ring.style.transition = "transform 280ms ease-out, opacity 280ms ease-out";
 
-      const angle = (360 / count) * i + (Math.random() - 0.5) * 25;
-      const distance = 8 + Math.random() * 12;
-      const rad = (angle * Math.PI) / 180;
-      const tx = Math.cos(rad) * distance;
-      const ty = Math.sin(rad) * distance;
+    document.body.appendChild(ring);
 
-      sparkle.style.position = "fixed";
-      sparkle.style.left = `${e.clientX}px`;
-      sparkle.style.top = `${e.clientY}px`;
-      sparkle.style.pointerEvents = "none";
-      sparkle.style.zIndex = "9999";
-      sparkle.style.setProperty("--tx", `${tx}px`);
-      sparkle.style.setProperty("--ty", `${ty}px`);
+    requestAnimationFrame(() => {
+      ring.style.transform = "translate(-50%, -50%) scale(1.6)";
+      ring.style.opacity = "0";
+    });
 
-      const cleanup = () => {
-        sparkle.remove();
-      };
-
-      sparkle.addEventListener("animationend", cleanup, { once: true });
-      window.setTimeout(cleanup, 800);
-
-      document.body.appendChild(sparkle);
-    }
+    window.setTimeout(() => {
+      ring.remove();
+    }, 300);
   }, []);
 
   useEffect(() => {
-    document.addEventListener("click", handleClick);
-    return () => document.removeEventListener("click", handleClick);
-  }, [handleClick]);
+    window.addEventListener("pointerdown", handlePointerDown, { passive: true });
+    return () => window.removeEventListener("pointerdown", handlePointerDown);
+  }, [handlePointerDown]);
 
   return null;
 };
