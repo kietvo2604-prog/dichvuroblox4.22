@@ -307,15 +307,6 @@ const ProductCard = ({
             <DialogTitle className="text-lg font-bold text-gray-900">
               {t("Số dư không đủ, vui lòng nạp thêm", "Insufficient balance, please top up")}
             </DialogTitle>
-<Dialog open={showInsufficientBalance} onOpenChange={setShowInsufficientBalance}>
-        <DialogContent className="sm:max-w-sm max-w-[90%] rounded-2xl p-6 text-center bg-white dark:bg-white border-0 shadow-2xl">
-          <div className="flex flex-col items-center gap-4 py-4">
-            <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center">
-              <AlertTriangle className="w-8 h-8 text-red-500" />
-            </div>
-            <DialogTitle className="text-lg font-bold text-gray-900">
-              {t("Số dư không đủ, vui lòng nạp thêm", "Insufficient balance, please top up")}
-            </DialogTitle>
             <button
               type="button"
               onClick={() => setShowInsufficientBalance(false)}
