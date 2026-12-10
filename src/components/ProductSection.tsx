@@ -1,4 +1,5 @@
 import { Swords } from "lucide-react";
+import { useStorePrefs } from "@/contexts/StorePrefsContext";
 import ProductCard from "./ProductCard";
 
 interface Product {
@@ -19,6 +20,8 @@ interface ProductSectionProps {
 }
 
 const ProductSection = ({ title, products, imageUrl }: ProductSectionProps) => {
+  const { t } = useStorePrefs();
+
   return (
     <div>
       <div className="rounded-lg bg-primary px-4 py-3 flex items-center gap-3 mb-3 shadow-sm">
@@ -38,7 +41,9 @@ const ProductSection = ({ title, products, imageUrl }: ProductSectionProps) => {
           ))}
         </div>
       ) : (
-        <p className="rounded-lg border border-border bg-card px-4 py-5 text-sm text-muted-foreground">Danh mục hiện chưa có sản phẩm đang bán.</p>
+        <p className="rounded-lg border border-border bg-card px-4 py-5 text-sm text-muted-foreground">
+          {t("Danh mục hiện chưa có sản phẩm đang bán.", "No products currently available in this category.")}
+        </p>
       )}
     </div>
   );
