@@ -17,13 +17,12 @@ export const TopRightControls: React.FC = () => {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (isDark) {
-      root.classList.add("dark");
-      localStorage.setItem("shopkietz_theme", "dark");
-    } else {
-      root.classList.remove("dark");
-      localStorage.setItem("shopkietz_theme", "light");
-    }
+    root.classList.toggle("dark", isDark);
+    root.classList.toggle("light", !isDark);
+    localStorage.setItem("shopkietz_theme", isDark ? "dark" : "light");
+    window.dispatchEvent(
+      new CustomEvent("shop-theme-change", { detail: isDark ? "dark" : "light" })
+    );
   }, [isDark]);
 
   useEffect(() => {
@@ -47,10 +46,7 @@ export const TopRightControls: React.FC = () => {
       className="flex items-center gap-2.5 z-[999]"
     >
       {/* 1. Nút Ngôn ngữ: Vietnamese / English */}
-      <div
-        className="relative"
-        onMouseEnter={() => setOpenMenu("lang")}
-      >
+      <div className="relative" onMouseEnter={() => setOpenMenu("lang")}>
         <button
           type="button"
           onClick={() => toggleMenu("lang")}
@@ -58,50 +54,51 @@ export const TopRightControls: React.FC = () => {
         >
           <Globe className="w-4 h-4 shrink-0 text-emerald-100" />
           <span>{lang === "vi" ? "Vietnamese" : "English"}</span>
-          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === "lang" ? "rotate-180" : ""}`} />
+          <ChevronDown
+            className={`w-3.5 h-3.5 transition-transform ${openMenu === "lang" ? "rotate-180" : ""}`}
+          />
         </button>
 
         {openMenu === "lang" && (
-          <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-card border-2 border-emerald-400 shadow-[0_10px_28px_rgba(0,0,0,0.45)] p-1.5 z-[9999]">
-            <button
-              type="button"
-              onClick={() => {
-                setLang("vi");
-                setOpenMenu(null);
-              }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left transition ${
-                lang === "vi"
-                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
-                  : "text-foreground hover:bg-muted"
-              }`}
-            >
-              <span>Vietnamese</span>
-              <span className="text-[11px] opacity-75">VI</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setLang("en");
-                setOpenMenu(null);
-              }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left mt-1 transition ${
-                lang === "en"
-                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
-                  : "text-foreground hover:bg-muted"
-              }`}
-            >
-              <span>English</span>
-              <span className="text-[11px] opacity-75">EN</span>
-            </button>
+          <div className="absolute right-0 top-full pt-1.5 w-44 z-[9999]">
+            <div className="rounded-xl bg-card border-2 border-emerald-400 shadow-[0_10px_28px_rgba(0,0,0,0.45)] p-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setLang("vi");
+                  setOpenMenu(null);
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left transition ${
+                  lang === "vi"
+                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
+                    : "text-foreground hover:bg-muted"
+                }`}
+              >
+                <span>Vietnamese</span>
+                <span className="text-[11px] opacity-75">VI</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLang("en");
+                  setOpenMenu(null);
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left mt-1 transition ${
+                  lang === "en"
+                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
+                    : "text-foreground hover:bg-muted"
+                }`}
+              >
+                <span>English</span>
+                <span className="text-[11px] opacity-75">EN</span>
+              </button>
+            </div>
           </div>
         )}
       </div>
 
       {/* 2. Nút Tiền tệ: VND / USD (1 USD = 25,000 VND) */}
-      <div
-        className="relative"
-        onMouseEnter={() => setOpenMenu("currency")}
-      >
+      <div className="relative" onMouseEnter={() => setOpenMenu("currency")}>
         <button
           type="button"
           onClick={() => toggleMenu("currency")}
@@ -109,50 +106,51 @@ export const TopRightControls: React.FC = () => {
         >
           <DollarSign className="w-4 h-4 shrink-0 text-emerald-100" />
           <span>{currency}</span>
-          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === "currency" ? "rotate-180" : ""}`} />
+          <ChevronDown
+            className={`w-3.5 h-3.5 transition-transform ${openMenu === "currency" ? "rotate-180" : ""}`}
+          />
         </button>
 
         {openMenu === "currency" && (
-          <div className="absolute right-0 mt-1.5 w-52 rounded-xl bg-card border-2 border-emerald-400 shadow-[0_10px_28px_rgba(0,0,0,0.45)] p-1.5 z-[9999]">
-            <button
-              type="button"
-              onClick={() => {
-                setCurrency("VND");
-                setOpenMenu(null);
-              }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left transition ${
-                currency === "VND"
-                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
-                  : "text-foreground hover:bg-muted"
-              }`}
-            >
-              <span>VND (₫)</span>
-              <span className="text-[11px] opacity-80">Mặc định</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCurrency("USD");
-                setOpenMenu(null);
-              }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left mt-1 transition ${
-                currency === "USD"
-                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
-                  : "text-foreground hover:bg-muted"
-              }`}
-            >
-              <span>USD ($)</span>
-              <span className="text-[11px] text-emerald-300 font-bold">25k = $1</span>
-            </button>
+          <div className="absolute right-0 top-full pt-1.5 w-52 z-[9999]">
+            <div className="rounded-xl bg-card border-2 border-emerald-400 shadow-[0_10px_28px_rgba(0,0,0,0.45)] p-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrency("VND");
+                  setOpenMenu(null);
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left transition ${
+                  currency === "VND"
+                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
+                    : "text-foreground hover:bg-muted"
+                }`}
+              >
+                <span>VND (₫)</span>
+                <span className="text-[11px] opacity-80">Mặc định</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrency("USD");
+                  setOpenMenu(null);
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left mt-1 transition ${
+                  currency === "USD"
+                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
+                    : "text-foreground hover:bg-muted"
+                }`}
+              >
+                <span>USD ($)</span>
+                <span className="text-[11px] text-emerald-300 font-bold">25k = $1</span>
+              </button>
+            </div>
           </div>
         )}
       </div>
 
       {/* 3. Nút Sáng / Tối: Dropdown chọn Tối hoặc Sáng */}
-      <div
-        className="relative"
-        onMouseEnter={() => setOpenMenu("theme")}
-      >
+      <div className="relative" onMouseEnter={() => setOpenMenu("theme")}>
         <button
           type="button"
           onClick={() => toggleMenu("theme")}
@@ -165,48 +163,54 @@ export const TopRightControls: React.FC = () => {
             <Sun className="w-4 h-4 shrink-0 text-yellow-200" />
           )}
           <span className="hidden sm:inline">{isDark ? "Dark" : "Light"}</span>
-          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === "theme" ? "rotate-180" : ""}`} />
+          <ChevronDown
+            className={`w-3.5 h-3.5 transition-transform ${openMenu === "theme" ? "rotate-180" : ""}`}
+          />
         </button>
 
         {openMenu === "theme" && (
-          <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-card border-2 border-emerald-400 shadow-[0_10px_28px_rgba(0,0,0,0.45)] p-1.5 z-[9999]">
-            <button
-              type="button"
-              onClick={() => {
-                setIsDark(true);
-                setOpenMenu(null);
-              }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left transition ${
-                isDark
-                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
-                  : "text-foreground hover:bg-muted"
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <Moon className="w-4 h-4" />
-                Chế độ tối
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsDark(false);
-                setOpenMenu(null);
-              }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left mt-1 transition ${
-                !isDark
-                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
-                  : "text-foreground hover:bg-muted"
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <Sun className="w-4 h-4" />
-                Chế độ sáng
-              </span>
-            </button>
+          <div className="absolute right-0 top-full pt-1.5 w-44 z-[9999]">
+            <div className="rounded-xl bg-card border-2 border-emerald-400 shadow-[0_10px_28px_rgba(0,0,0,0.45)] p-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDark(true);
+                  setOpenMenu(null);
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left transition ${
+                  isDark
+                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
+                    : "text-foreground hover:bg-muted"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <Moon className="w-4 h-4" />
+                  Chế độ tối
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDark(false);
+                  setOpenMenu(null);
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs md:text-sm font-semibold text-left mt-1 transition ${
+                  !isDark
+                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
+                    : "text-foreground hover:bg-muted"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <Sun className="w-4 h-4" />
+                  Chế độ sáng
+                </span>
+              </button>
+            </div>
           </div>
         )}
       </div>
     </div>
   );
 };
+
+export default TopRightControls;
