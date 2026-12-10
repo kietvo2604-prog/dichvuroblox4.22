@@ -88,7 +88,7 @@ const AdminOrders = () => {
           ? " Đã duyệt đơn sang Hoàn thành"
           : nextStatus === "pending"
           ? "⏳ Đã chuyển đơn về Chờ xử lý"
-          : "❌ Đã chuyển đơn sang Đã hủy",
+          : " Đã chuyển đơn sang Đã hủy",
     });
     if (selectedOrder?.id === order.id) {
       setSelectedOrder({ ...selectedOrder, status: nextStatus });

@@ -183,7 +183,7 @@ serve(async (req) => {
     if (commissionError) {
       console.error("Referral commission error:", commissionError);
     } else if (Number(commissionEarned || 0) > 0) {
-      console.log(`🎁 Đã chia 8% hoa hồng (${commissionEarned}đ) cho người giới thiệu của ${profile.display_name}`);
+      console.log(` Đã chia 8% hoa hồng (${commissionEarned}đ) cho người giới thiệu của ${profile.display_name}`);
     }
 
     console.log(` SePay nạp thành công: ${canonicalCodeWithSpace} → ${profile.display_name} → +${creditAmount}đ`);

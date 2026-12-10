@@ -193,7 +193,7 @@ const ProductDetail = () => {
     const result = data as any;
     if (!result.success) {
       setBuying(false);
-      toast({ title: "❌ " + result.error, variant: "destructive" });
+      toast({ title: " " + result.error, variant: "destructive" });
       return;
     }
 
@@ -230,7 +230,7 @@ const ProductDetail = () => {
     setBuying(false);
     if (error) { toast({ title: "Lỗi", description: error.message, variant: "destructive" }); return; }
     const r = data as any;
-    if (!r?.success) { toast({ title: "❌ " + (r?.error || "Đặt thất bại"), variant: "destructive" }); return; }
+    if (!r?.success) { toast({ title: " " + (r?.error || "Đặt thất bại"), variant: "destructive" }); return; }
     setShowBoost(false);
     toast({ title: " Đã đặt dịch vụ cày thuê!", description: `Mã đơn: ${r.order_code}. Admin sẽ xử lý sớm.` });
     navigate("/lich-su-cay-thue");

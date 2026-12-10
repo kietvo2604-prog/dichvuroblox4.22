@@ -317,7 +317,7 @@ serve(async (req) => {
         } else {
           commissionEarned = Number(rpcData || 0);
           console.log(
-            `🎁 Referral commission result for user ${topupRequest.user_id}: ${commissionEarned}đ`
+            ` Referral commission result for user ${topupRequest.user_id}: ${commissionEarned}đ`
           );
         }
       }

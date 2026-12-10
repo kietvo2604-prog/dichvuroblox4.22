@@ -33,7 +33,7 @@ const TopUpGuide = () => {
         <div className="bg-muted rounded-xl p-5 border border-border relative overflow-hidden">
           <div className="absolute top-3 right-3">
             <span className="gradient-accent text-accent-foreground text-xs font-bold px-3 py-1 rounded-full">
-              +10% 🎁
+              +10% 
             </span>
           </div>
           <div className="flex items-center gap-2 mb-4">

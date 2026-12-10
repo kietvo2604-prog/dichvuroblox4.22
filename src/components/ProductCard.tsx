@@ -86,7 +86,7 @@ const ProductCard = ({
     const r = data as any;
     if (!r?.success) {
       if (r?.error && handleInsufficientBalance(r.error)) return;
-      toast({ title: "❌ " + (r?.error || "Đặt thất bại"), variant: "destructive" });
+      toast({ title: " " + (r?.error || "Đặt thất bại"), variant: "destructive" });
       return;
     }
     setShowBoost(false);
@@ -118,7 +118,7 @@ const ProductCard = ({
     const result = data as any;
     if (!result.success) {
       if (result.error && handleInsufficientBalance(result.error)) { setBuying(false); return; }
-      toast({ title: "❌ " + result.error, variant: "destructive" });
+      toast({ title: " " + result.error, variant: "destructive" });
       setBuying(false);
       return;
     }
