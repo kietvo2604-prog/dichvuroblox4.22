@@ -125,7 +125,7 @@ const TopUp = () => {
       user_id: user.id,
       amount: selectedDenom,
       method: `Thẻ cào ${currentCard.name}`,
-      note: `API: ${activeApi === "thesieure" ? "thesieure.com" : "gachthefast.com"} | Seri: ${serial} | Mã: ${code} | Mệnh giá: ${formatVND(selectedDenom)}`,
+      note: `API: ${activeApi === "thesieure" ? "thesieure.com" : "muathetot.vn"} | Seri: ${serial} | Mã: ${code} | Mệnh giá: ${formatVND(selectedDenom)}`,
     }).select("id").single();
     if (insertError || !insertData) {
       setSubmitting(false);
@@ -198,7 +198,7 @@ const TopUp = () => {
           <>
             <div className="grid lg:grid-cols-[1.4fr_1fr] gap-6">
               <section className="bg-card border border-border p-6 neon-card space-y-5">
-                <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-foreground">Nạp Thẻ</h1><span className="text-xs border border-primary text-primary px-3 py-1 rounded-full">API đang hoạt động: {activeApi === "thesieure" ? "thesieure.com" : "gachthefast.com"}</span></div>
+                <div className="flex items-center justify-between"><h1 className="text-xl font-bold text-foreground">Nạp Thẻ</h1><span className="text-xs border border-primary text-primary px-3 py-1 rounded-full">API đang hoạt động: {activeApi === "thesieure" ? "thesieure.com" : "muathetot.vn"}</span></div>
                 <div className="grid sm:grid-cols-[160px_1fr] gap-3 items-center"><label className="font-bold text-sm">Loại thẻ</label><select value={selectedCard} onChange={e => setSelectedCard(e.target.value)} className="bg-muted border border-border py-3 px-4 text-foreground rounded-md">{cardTypes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
                 <div className="grid sm:grid-cols-[160px_1fr] gap-3 items-center"><label className="font-bold text-sm">Mệnh giá</label><select value={selectedDenom} onChange={e => setSelectedDenom(Number(e.target.value))} className="bg-muted border border-border py-3 px-4 text-foreground rounded-md">{denominations.map(d => <option key={d} value={d}>{formatVND(d)}</option>)}</select></div>
                 <div className="grid sm:grid-cols-[160px_1fr] gap-3 items-center"><label className="font-bold text-sm">Serial</label><div><input value={serial} onChange={e => { setSerial(e.target.value.replace(/\D/g, "")); setErrors(p => ({...p, serial: undefined})); }} placeholder="Nhập serial thẻ" className="w-full bg-muted border border-border py-3 px-4 rounded-md" />{errors.serial && <p className="text-xs text-destructive mt-1">{errors.serial}</p>}</div></div>

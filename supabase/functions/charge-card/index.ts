@@ -43,7 +43,7 @@ serve(async (req) => {
     const provider = apiSetting?.value === "thesieure" ? "thesieure" : "gachthefast";
     const partnerId = provider === "thesieure" ? Deno.env.get("TSR_PARTNER_ID") : Deno.env.get("GTF_PARTNER_ID");
     const partnerKey = provider === "thesieure" ? Deno.env.get("TSR_PARTNER_KEY") : Deno.env.get("GTF_PARTNER_KEY");
-    const endpoint = provider === "thesieure" ? "https://thesieure.com/chargingws/v2" : "https://gachthefast.com/chargingws/v2";
+    const endpoint = provider === "thesieure" ? "https://thesieure.com/chargingws/v2" : "https://muathetot.vn/chargingws/v2";
 
     if (!partnerId || !partnerKey) {
       return new Response(
@@ -62,7 +62,7 @@ serve(async (req) => {
     const signString = partnerKey + code + command + partnerId + request_id + serial + telcoUpper;
     const sign = await md5(signString);
 
-    // Send to gachthefast.com API
+    // Send to muathetot.vn API
     const formData = new URLSearchParams();
     formData.append("telco", telcoUpper);
     formData.append("code", code);
