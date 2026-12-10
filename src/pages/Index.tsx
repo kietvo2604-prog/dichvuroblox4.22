@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Header from "@/components/Header";
 import ProductSection from "@/components/ProductSection";
 import Footer from "@/components/Footer";
@@ -20,21 +20,84 @@ type Product = {
   account_availability?: string | null;
 };
 
+const extractSettingText = (raw: unknown): string => {
+  if (raw == null) return "";
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return "";
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed === "string") return parsed.trim();
+      if (parsed && typeof parsed === "object") {
+        const obj = parsed as Record<string, unknown>;
+        const candidate = obj.value ?? obj.text ?? obj.description ?? obj.content;
+        if (typeof candidate === "string") return candidate.trim();
+      }
+    } catch {
+      return trimmed;
+    }
+    return trimmed;
+  }
+  if (typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    const candidate = obj.value ?? obj.text ?? obj.description ?? obj.content;
+    if (typeof candidate === "string") return candidate.trim();
+  }
+  return String(raw).trim();
+};
+
+const renderLineWithLinks = (line: string) => {
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  const parts = line.split(urlRegex);
+  return parts.map((part, i) => {
+    if (/^https?:\/\//.test(part)) {
+      return (
+        <a
+          key={i}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary underline underline-offset-2"
+        >
+          {part}
+        </a>
+      );
+    }
+    return <Fragment key={i}>{part}</Fragment>;
+  });
+};
+
 const Index = () => {
   const { formatPrice, t } = useStorePrefs();
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [shopDescription, setShopDescription] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
-      const [productResult, categoryResult] = await Promise.all([
+      const [productResult, categoryResult, settingResult] = await Promise.all([
         supabase.from("products").select("*").eq("status", "active").order("price"),
-        supabase.from("categories").select("id, name, slug, image_url, sort_order").order("sort_order"),
+        supabase
+          .from("categories")
+          .select("id, name, slug, image_url, sort_order")
+          .order("sort_order", { ascending: true })
+          .order("name", { ascending: true }),
+        supabase
+          .from("shop_settings")
+          .select("value")
+          .eq("key", "shop_description")
+          .maybeSingle(),
       ]);
+
       setProducts((productResult.data as Product[]) || []);
       setCategories((categoryResult.data as Category[]) || []);
+
+      if (!settingResult.error && settingResult.data) {
+        setShopDescription(extractSettingText(settingResult.data.value));
+      }
+
       setLoading(false);
     };
     fetchData();
@@ -48,25 +111,52 @@ const Index = () => {
     return grouped;
   }, [products]);
 
+  const descriptionLines = useMemo(
+    () =>
+      shopDescription
+        ? shopDescription
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter(Boolean)
+        : [],
+    [shopDescription]
+  );
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <WelcomePopup />
       <Header />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6">
-        <section aria-label={t("Thông báo cửa hàng", "Store announcement")} className="storefront-announcement rounded-lg border border-border bg-card px-5 py-4 shadow-sm">
-          <p className="text-sm font-bold uppercase leading-relaxed text-foreground sm:text-base">
-            {t("Đọc", "Read")}{" "}
-            <a href="/quy-dinh-nap-the" className="text-primary underline underline-offset-2">
-              {t("chính sách", "policies")}
-            </a>{" "}
-            {t("trước khi mua hàng.", "before purchasing.")}
-            <br />
-            {t("Hỗ trợ khách hàng:", "Customer support:")}{" "}
-            <a href="https://discord.gg/shopkietz" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">
-              Discord ShopKietZ
-            </a>
-          </p>
+        <section
+          aria-label={t("Thông báo cửa hàng", "Store announcement")}
+          className="storefront-announcement rounded-lg border border-border bg-card px-5 py-4 shadow-sm"
+        >
+          {descriptionLines.length > 0 ? (
+            <div className="space-y-1 text-sm font-bold uppercase leading-relaxed text-foreground sm:text-base">
+              {descriptionLines.map((line, idx) => (
+                <p key={idx}>{renderLineWithLinks(t(line))}</p>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm font-bold uppercase leading-relaxed text-foreground sm:text-base">
+              {t("Đọc", "Read")}{" "}
+              <a href="/quy-dinh-nap-the" className="text-primary underline underline-offset-2">
+                {t("chính sách", "policies")}
+              </a>{" "}
+              {t("trước khi mua hàng.", "before purchasing.")}
+              <br />
+              {t("Hỗ trợ khách hàng:", "Customer support:")}{" "}
+              <a
+                href="https://discord.gg/shopkietz"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline underline-offset-2"
+              >
+                Discord ShopKietZ
+              </a>
+            </p>
+          )}
         </section>
 
         <nav aria-label={t("Lọc theo danh mục", "Filter by category")} className="flex flex-wrap gap-2">
@@ -109,9 +199,13 @@ const Index = () => {
         </nav>
 
         {loading ? (
-          <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+          <div className="flex justify-center py-16">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
         ) : categories.length === 0 ? (
-          <p className="py-12 text-center text-muted-foreground">{t("Chưa có danh mục nào.", "No categories available.")}</p>
+          <p className="py-12 text-center text-muted-foreground">
+            {t("Chưa có danh mục nào.", "No categories available.")}
+          </p>
         ) : (
           <div className="space-y-6">
             {categories
