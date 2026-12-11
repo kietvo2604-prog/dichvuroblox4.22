@@ -24,7 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 
 const MAX_ROBUX = 1_000_000_000;
-const DISCORD_URL = "https://discord.gg/shopkietz";
+const DISCORD_URL = "https://discord.gg/DichVuRoblox4";
 const formatRobux = (amount: number) => `${new Intl.NumberFormat("en-US").format(amount)} R$`;
 
 const RobuxAuto = () => {
@@ -92,7 +92,7 @@ const RobuxAuto = () => {
     }
 
     const orderText = [
-      "Yêu cầu mua Robux - ShopKietZ",
+      "Yêu cầu mua Robux - DichVuRoblox4",
       `Tài khoản Roblox: ${username.trim()}`,
       `Số Robux muốn nhận: ${formatRobux(robux)}`,
       `Đơn giá: ${formatPrice(robuxRate)} / R$`,
@@ -142,7 +142,7 @@ const RobuxAuto = () => {
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/40 bg-card px-3 py-1.5 font-mono text-xs font-semibold tracking-[0.16em] text-primary">
               <Coins aria-hidden="true" className="h-4 w-4" />
-              SHOPKIETZ / ROBUX AUTO
+              DichVuRoblox4 / ROBUX AUTO
             </div>
             <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">
               {t("Mua Robux, rõ giá từng đơn", "Buy Robux with clear pricing")}
@@ -236,7 +236,7 @@ const RobuxAuto = () => {
 
               <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-background p-4">
                 <div>
-                  <p className="font-semibold text-foreground">{t("Tỷ giá ShopKietZ", "ShopKietZ Rate")}</p>
+                  <p className="font-semibold text-foreground">{t("Tỷ giá DichVuRoblox4", "DichVuRoblox4 Rate")}</p>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("Đã tính theo số Robux bạn muốn nhận", "Calculated based on Robux you want to receive")}</p>
                 </div>
                 <span className="shrink-0 font-mono text-lg font-bold text-primary">{formatPrice(robuxRate)}/R$</span>

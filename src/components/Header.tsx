@@ -6,7 +6,7 @@ import { useStorePrefs } from "@/contexts/StorePrefsContext";
 import { supabase } from "@/integrations/supabase/client";
 import { TopRightControls } from "./TopRightControls";
 
-const DEFAULT_AVATAR_URL = "https://www.shopkietz.store/images/default-avatar.png";
+const DEFAULT_AVATAR_URL = "https://www.DichVuRoblox4.store/images/default-avatar.png";
 
 type Category = { id: string; name: string; slug: string; image_url: string | null; };
 
@@ -170,13 +170,13 @@ const Header = () => {
               {logoUrl ? (
                 <img
                   src={logoUrl}
-                  alt="ShopKietZ"
+                  alt="DichVuRoblox4"
                   className={`rounded-xl object-cover transition-all duration-200 ${isScrolled ? "h-8 w-8" : "h-10 w-10"}`}
                   onError={() => setLogoUrl(null)}
                 />
               ) : (
                 <span className="font-display text-lg font-extrabold tracking-wide text-primary">
-                  ShopKietZ
+                  DichVuRoblox4
                 </span>
               )}
             </a>
@@ -252,7 +252,7 @@ const Header = () => {
               <button onClick={() => navigate("/trang-ca-nhan")} title={t("Yêu thích", "Favorites")} className="h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">
                 <Heart className="w-5 h-5 text-foreground/70" />
               </button>
-              <a href="https://discord.gg/shopkietz" target="_blank" rel="noopener" title={t("Hỗ trợ", "Support")} className="h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">
+              <a href="https://discord.gg/DichVuRoblox4" target="_blank" rel="noopener" title={t("Hỗ trợ", "Support")} className="h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">
                 <MessageCircle className="w-5 h-5 text-foreground/70" />
               </a>
 
@@ -424,13 +424,13 @@ const Header = () => {
                 className="flex items-center gap-2 text-left"
               >
                 {logoUrl ? (
-                  <img src={logoUrl} alt="ShopKietZ" className="w-8 h-8 rounded-lg object-cover" />
+                  <img src={logoUrl} alt="DichVuRoblox4" className="w-8 h-8 rounded-lg object-cover" />
                 ) : (
                   <div className="w-8 h-8 rounded-lg brand-gradient flex items-center justify-center text-white font-display text-sm font-bold">
                     SK
                   </div>
                 )}
-                <span className="font-display text-base font-extrabold text-primary">ShopKietZ</span>
+                <span className="font-display text-base font-extrabold text-primary">DichVuRoblox4</span>
               </button>
 
               <button

@@ -785,7 +785,7 @@ INSERT INTO public.categories (name, slug, sort_order) VALUES
 ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO public.shop_settings (key, value) VALUES
-  ('shop_title', 'SHOPKIETZ - SHOP ACC BLOX FRUITS, ACC RANDOM, ROBUX UY TÍN'),
+  ('shop_title', 'DichVuRoblox4 - SHOP ACC BLOX FRUITS, ACC RANDOM, ROBUX UY TÍN'),
   ('shop_subtitle_1', 'Giao dịch tự động 24/7 – Mua là có ngay'),
   ('shop_subtitle_2', 'Bảo mật và giao dịch minh bạch'),
   ('shop_subtitle_3', 'Giá tốt – hỗ trợ khách hàng')

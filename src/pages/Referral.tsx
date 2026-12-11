@@ -70,7 +70,7 @@ const Referral = () => {
     loadReferralData();
   }, [user]);
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://shopkietz.store";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://DichVuRoblox4.store";
   const inviteLink = referralCode ? `${origin}/dang-ky?ref=${referralCode}` : "";
 
   const handleCopy = async (text: string, type: "code" | "link") => {

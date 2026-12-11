@@ -8,7 +8,7 @@ export const TopRightControls: React.FC = () => {
   const { lang, setLang, currency, setCurrency } = useStorePrefs();
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [isDark, setIsDark] = useState<boolean>(() => {
-    const saved = localStorage.getItem("shopkietz_theme");
+    const saved = localStorage.getItem("DichVuRoblox4_theme");
     if (saved) return saved === "dark";
     return document.documentElement.classList.contains("dark");
   });
@@ -19,7 +19,7 @@ export const TopRightControls: React.FC = () => {
     const root = document.documentElement;
     root.classList.toggle("dark", isDark);
     root.classList.toggle("light", !isDark);
-    localStorage.setItem("shopkietz_theme", isDark ? "dark" : "light");
+    localStorage.setItem("DichVuRoblox4_theme", isDark ? "dark" : "light");
     window.dispatchEvent(
       new CustomEvent("shop-theme-change", { detail: isDark ? "dark" : "light" })
     );

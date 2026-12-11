@@ -1,5 +1,5 @@
 -- ============================================================
--- ShopKietZ – Database schema snapshot
+-- DichVuRoblox4 – Database schema snapshot
 -- Keep in sync with any migration in supabase/migrations/*.
 -- No schema changes were introduced by the "category page / homepage
 -- category grid" refactor (frontend-only change).

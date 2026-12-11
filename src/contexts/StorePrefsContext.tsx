@@ -76,23 +76,23 @@ const StorePrefsContext = createContext<StorePrefsContextType | null>(null);
 
 export const StorePrefsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [lang, setLangState] = useState<LangCode>(() => {
-    const saved = localStorage.getItem("shopkietz_lang");
+    const saved = localStorage.getItem("DichVuRoblox4_lang");
     return saved === "en" ? "en" : "vi";
   });
 
   const [currency, setCurrencyState] = useState<CurrencyCode>(() => {
-    const saved = localStorage.getItem("shopkietz_currency");
+    const saved = localStorage.getItem("DichVuRoblox4_currency");
     return saved === "USD" ? "USD" : "VND";
   });
 
   const setLang = (next: LangCode) => {
     setLangState(next);
-    localStorage.setItem("shopkietz_lang", next);
+    localStorage.setItem("DichVuRoblox4_lang", next);
   };
 
   const setCurrency = (next: CurrencyCode) => {
     setCurrencyState(next);
-    localStorage.setItem("shopkietz_currency", next);
+    localStorage.setItem("DichVuRoblox4_currency", next);
   };
 
   const convertAmount = (vndAmount: number) => {

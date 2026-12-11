@@ -262,7 +262,7 @@ const Index = () => {
             {bannerImage && activeSlide === 1 ? (
               <img
                 src={bannerImage}
-                alt="ShopKietZ Banner"
+                alt="DichVuRoblox4 Banner"
                 className="h-full w-full object-cover"
               />
             ) : (
@@ -287,7 +287,7 @@ const Index = () => {
                   <h1 className="text-2xl font-black uppercase tracking-tight text-foreground sm:text-4xl">
                     {activeSlide === 0 ? (
                       <>
-                        SHOPKIETZ <span className="text-orange-red">BLOX FRUITS</span>
+                        DichVuRoblox4 <span className="text-orange-red">BLOX FRUITS</span>
                       </>
                     ) : (
                       <>
@@ -319,12 +319,12 @@ const Index = () => {
                         <br />
                         {t("Hỗ trợ khách hàng:", "Customer support:")}{" "}
                         <a
-                          href="https://discord.gg/shopkietz"
+                          href="https://discord.gg/DichVuRoblox4"
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-orange-red underline underline-offset-2"
                         >
-                          Discord ShopKietZ
+                          Discord DichVuRoblox4
                         </a>
                       </p>
                     )}

@@ -2,7 +2,7 @@ import { ChevronRight, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-const DEFAULT_TITLE = "SHOPKIETZ";
+const DEFAULT_TITLE = "DichVuRoblox4";
 
 const items = [
   { label: "Tham Gia Nhóm Zalo Thông Báo Của Shop (Có Mã Giảm Giá)", href: "https://zalo.me/0987672604" },
