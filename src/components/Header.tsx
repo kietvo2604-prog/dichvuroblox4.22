@@ -246,6 +246,9 @@ const Header = () => {
             </form>
 
             <div className="flex items-center gap-2 ml-auto">
+              <button onClick={() => navigate("/nap-the")} className="flex items-center gap-2 px-4 h-11 rounded-xl border border-primary/40 bg-primary/5 text-primary font-bold text-sm hover:bg-primary/10 transition-colors">
+                <CreditCard className="w-4 h-4" /><span>{t("Nạp tiền", "Top Up")}</span>
+              </button>
               <button onClick={() => navigate("/lich-su-mua")} title={t("Đơn hàng", "Orders")} className="h-11 w-11 rounded-xl border border-border bg-card hover:bg-muted flex items-center justify-center transition-colors">
                 <ShoppingCart className="w-5 h-5 text-foreground/70" />
               </button>
@@ -299,7 +302,7 @@ const Header = () => {
                 </div>
               ) : (
                 <a href="/dang-nhap" className="flex items-center gap-2 px-4 h-11 brand-gradient rounded-xl font-semibold text-sm text-white hover:opacity-90 shadow-md">
-                  <User className="w-4 h-4" /><span>{t("Đăng nhập", "Sign In")}</span>
+                  <User className="w-4 h-4" /><span>{t("Đăng nhập / Đăng ký", "Sign In / Sign Up")}</span>
                 </a>
               )}
             </div>
@@ -380,30 +383,8 @@ const Header = () => {
                 )}
               </div>
               <NavPill icon={Package} label={t("Đơn hàng", "Orders")} path="/lich-su-mua" active={currentPath.startsWith("/lich-su")} />
-              <NavPill icon={Newspaper} label="Blogs" path="/faq" active={currentPath === "/faq"} />
-              <NavPill icon={FileText} label={t("Quy định", "Rules")} path="/quy-dinh-nap-the" active={currentPath.startsWith("/quy-dinh")} />
             </nav>
 
-            <div className="hidden lg:flex items-center gap-6">
-              <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-full brand-gradient flex items-center justify-center text-white shadow-md">
-                  <Phone className="w-5 h-5" />
-                </div>
-                <div className="leading-tight">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Hotline 24/7</div>
-                  <div className="text-sm font-bold text-foreground">{hotline}</div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-full brand-gradient flex items-center justify-center text-white shadow-md">
-                  <Mail className="w-5 h-5" />
-                </div>
-                <div className="leading-tight">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Email</div>
-                  <div className="text-sm font-bold text-foreground">{email}</div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </header>
