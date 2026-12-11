@@ -6,66 +6,122 @@
 @tailwind utilities;
 
 @layer base {
-  /* Đồng bộ cả :root, .light và .dark sang tông Dark Gaming GodRoblox để không bị lệch màu khi trình duyệt lưu cache theme cũ */
+  /* Chế độ mặc định (Light): Trắng - Đỏ chuẩn GodRoblox */
   :root,
-  .light,
-  .dark {
-    --background: 222 30% 6%;        /* Nền đen sâu #0B0E14 */
-    --foreground: 210 40% 98%;       /* Chữ trắng sáng */
+  .light {
+    --background: 0 0% 97%;          /* Nền xám trắng nhẹ #F7F7F8 làm nổi thẻ sản phẩm trắng */
+    --foreground: 222 25% 12%;       /* Chữ đen đậm sắc nét */
 
-    --card: 218 31% 11%;             /* Nền thẻ nội dung & sản phẩm #131924 */
-    --card-foreground: 210 40% 98%;
+    --card: 0 0% 100%;               /* Thẻ sản phẩm & khung thông báo trắng tinh #FFFFFF */
+    --card-foreground: 222 25% 12%;
 
-    --popover: 218 31% 12%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 25% 12%;
 
-    --primary: 38 92% 50%;           /* Vàng kim chủ đạo GodRoblox #F59E0B */
-    --primary-foreground: 222 47% 7%;
+    --primary: 350 85% 50%;          /* Đỏ rực chủ đạo GodRoblox #EB1A3A */
+    --primary-foreground: 0 0% 100%; /* Chữ trắng nổi bật trên nền đỏ */
 
-    --secondary: 24 95% 53%;         /* Cam lửa tạo chiều sâu gradient */
+    --secondary: 0 78% 44%;          /* Đỏ đậm tạo gradient #C81919 */
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 218 26% 15%;
-    --muted-foreground: 215 20% 68%;
+    --muted: 0 10% 94%;
+    --muted-foreground: 220 10% 44%;
 
-    --accent: 0 84% 58%;             /* Đỏ Crimson cho nhãn HOT / Giảm giá */
+    --accent: 350 85% 50%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 84% 55%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 218 24% 19%;           /* Viền tối tinh tế */
-    --input: 218 26% 16%;
-    --ring: 38 92% 50%;
+    --border: 0 10% 89%;             /* Viền xám mảnh tinh tế */
+    --input: 0 10% 91%;
+    --ring: 350 85% 50%;
 
     --radius: 0.75rem;
 
-    --neon-glow: 38 92% 50%;
-    --neon-cyan: 38 92% 50%;
-    --neon-orange: 24 95% 53%;
-    --neon-red: 0 84% 58%;
+    --neon-glow: 350 85% 50%;
+    --neon-cyan: 350 85% 50%;
+    --neon-orange: 15 90% 55%;
+    --neon-red: 350 85% 50%;
 
-    --brand-gradient: linear-gradient(90deg, hsl(38 92% 48%), hsl(25 95% 52%) 50%, hsl(38 92% 52%));
+    --brand-gradient: linear-gradient(90deg, hsl(350 85% 50%), hsl(0 82% 45%));
 
-    --sidebar-background: 220 30% 8%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 38 92% 50%;
-    --sidebar-primary-foreground: 222 47% 7%;
-    --sidebar-accent: 218 26% 15%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 218 24% 19%;
-    --sidebar-ring: 38 92% 50%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 222 25% 12%;
+    --sidebar-primary: 350 85% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 350 85% 96%;
+    --sidebar-accent-foreground: 350 85% 45%;
+    --sidebar-border: 0 10% 89%;
+    --sidebar-ring: 350 85% 50%;
 
-    --chart-1: 38 92% 50%;
-    --chart-2: 24 95% 53%;
-    --chart-3: 0 84% 58%;
-    --chart-4: 152 76% 45%;
-    --chart-5: 215 20% 65%;
+    --chart-1: 350 85% 50%;
+    --chart-2: 0 78% 44%;
+    --chart-3: 15 90% 55%;
+    --chart-4: 152 76% 40%;
+    --chart-5: 220 10% 44%;
 
-    --sidebar: 220 30% 8%;
+    --sidebar: 0 0% 100%;
     --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-serif: 'Be Vietnam Pro', ui-serif, Georgia, serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --shadow-2xs: 0 1px 2px 0px hsl(0 0% 0% / 0.04);
+    --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+    --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.07), 0 1px 2px -1px hsl(0 0% 0% / 0.06);
+    --shadow: 0 2px 6px 0px hsl(0 0% 0% / 0.07), 0 1px 3px -1px hsl(0 0% 0% / 0.06);
+    --shadow-md: 0 4px 12px 0px hsl(0 0% 0% / 0.08);
+    --shadow-lg: 0 10px 24px -4px hsl(0 0% 0% / 0.12);
+    --shadow-xl: 0 20px 40px -8px hsl(0 0% 0% / 0.16);
+    --shadow-2xl: 0 24px 48px -12px hsl(0 0% 0% / 0.22);
+    --tracking-normal: 0em;
+    --spacing: 0.25rem;
+  }
+
+  /* Chế độ tối (Dark): Đen tuyền - Đỏ rực khi người dùng bấm nút chuyển màu */
+  .dark {
+    --background: 240 10% 5%;        /* Nền đen tuyền #0B0B0E */
+    --foreground: 0 0% 98%;          /* Chữ trắng sáng */
+
+    --card: 240 8% 9%;               /* Nền thẻ tối #151519 */
+    --card-foreground: 0 0% 98%;
+
+    --popover: 240 8% 10%;
+    --popover-foreground: 0 0% 98%;
+
+    --primary: 350 85% 52%;          /* Đỏ rực #ED1C3B */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 0 78% 44%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 240 6% 14%;
+    --muted-foreground: 240 5% 65%;
+
+    --accent: 350 85% 52%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 240 6% 17%;            /* Viền xám đen */
+    --input: 240 6% 15%;
+    --ring: 350 85% 52%;
+
+    --neon-glow: 350 85% 52%;
+    --neon-cyan: 350 85% 52%;
+    --neon-orange: 15 90% 55%;
+    --neon-red: 350 85% 52%;
+
+    --sidebar-background: 240 10% 6%;
+    --sidebar-foreground: 0 0% 98%;
+    --sidebar-primary: 350 85% 52%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 6% 14%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 240 6% 17%;
+    --sidebar-ring: 350 85% 52%;
+    --sidebar: 240 10% 6%;
 
     --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.35);
     --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.4);
@@ -75,8 +131,6 @@
     --shadow-lg: 0 10px 28px -4px hsl(0 0% 0% / 0.65);
     --shadow-xl: 0 20px 40px -8px hsl(0 0% 0% / 0.75);
     --shadow-2xl: 0 24px 48px -12px hsl(0 0% 0% / 0.85);
-    --tracking-normal: 0em;
-    --spacing: 0.25rem;
   }
 }
 
@@ -87,38 +141,54 @@
 
   html {
     scroll-behavior: smooth;
-    color-scheme: dark;
   }
 
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply bg-background text-foreground font-sans antialiased transition-colors duration-200;
     font-family: 'Be Vietnam Pro', system-ui, sans-serif;
-    background-image:
-      radial-gradient(circle at 15% 0%, hsl(38 92% 50% / 0.07), transparent 35%),
-      radial-gradient(circle at 85% 10%, hsl(0 84% 58% / 0.06), transparent 35%);
     overflow-x: clip;
   }
 }
 
-/* Giữ trang /robux-auto đồng bộ tông tối GodRoblox */
+/* Trang /robux-auto tự chuyển Trắng - Đỏ và Đen - Đỏ theo theme */
 .robux-theme {
-  --background: 222 30% 6%;
-  --foreground: 210 40% 98%;
-  --card: 218 31% 11%;
-  --card-foreground: 210 40% 98%;
-  --popover: 218 31% 12%;
-  --popover-foreground: 210 40% 98%;
-  --primary: 38 92% 50%;
-  --primary-foreground: 222 47% 7%;
-  --secondary: 218 26% 16%;
-  --secondary-foreground: 210 40% 98%;
-  --muted: 218 26% 15%;
-  --muted-foreground: 215 20% 68%;
-  --accent: 38 92% 50% / 0.15;
-  --accent-foreground: 38 92% 55%;
-  --border: 218 24% 19%;
-  --input: 218 26% 16%;
-  --ring: 38 92% 50%;
+  --background: 0 0% 97%;
+  --foreground: 222 25% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 25% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 25% 12%;
+  --primary: 350 85% 50%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 10% 94%;
+  --secondary-foreground: 222 25% 12%;
+  --muted: 0 10% 94%;
+  --muted-foreground: 220 10% 44%;
+  --accent: 350 85% 96%;
+  --accent-foreground: 350 85% 45%;
+  --border: 0 10% 89%;
+  --input: 0 10% 91%;
+  --ring: 350 85% 50%;
+}
+
+.dark .robux-theme {
+  --background: 240 10% 5%;
+  --foreground: 0 0% 98%;
+  --card: 240 8% 9%;
+  --card-foreground: 0 0% 98%;
+  --popover: 240 8% 10%;
+  --popover-foreground: 0 0% 98%;
+  --primary: 350 85% 52%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 240 6% 14%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 240 6% 14%;
+  --muted-foreground: 240 5% 65%;
+  --accent: 350 85% 52% / 0.15;
+  --accent-foreground: 350 85% 60%;
+  --border: 240 6% 17%;
+  --input: 240 6% 15%;
+  --ring: 350 85% 52%;
 }
 
 @layer utilities {
@@ -133,7 +203,7 @@
   }
 
   .neon-text {
-    text-shadow: 0 0 14px hsl(38 92% 50% / 0.45);
+    text-shadow: 0 2px 10px hsl(350 85% 50% / 0.25);
   }
 
   .neon-cyan-text {
@@ -141,57 +211,55 @@
   }
 
   .neon-border {
-    box-shadow: 0 0 0 1px hsl(38 92% 50% / 0.45), 0 6px 20px hsl(38 92% 50% / 0.16);
+    box-shadow: 0 0 0 1px hsl(350 85% 50% / 0.45), 0 4px 14px hsl(350 85% 50% / 0.16);
   }
 
+  /* Thẻ GodRoblox: Trắng viền đỏ ở Light mode, Đen viền phát sáng đỏ ở Dark mode */
+  .god-card,
   .neon-card {
-    background: linear-gradient(180deg, hsl(218 31% 12%) 0%, hsl(220 32% 9%) 100%);
-    border: 1px solid hsl(218 24% 20%);
-    box-shadow: 0 8px 24px hsl(0 0% 0% / 0.45);
-    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    background-color: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    box-shadow: 0 4px 16px hsl(0 0% 0% / 0.05);
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
   }
 
+  .god-card:hover,
   .neon-card:hover {
-    border-color: hsl(38 92% 50% / 0.65);
-    box-shadow: 0 0 24px hsl(38 92% 50% / 0.2), 0 12px 28px hsl(0 0% 0% / 0.6);
+    border-color: hsl(350 85% 50% / 0.7);
+    box-shadow: 0 8px 24px hsl(350 85% 50% / 0.16);
     transform: translateY(-2px);
   }
 
-  .god-card {
-    background: linear-gradient(180deg, rgba(23, 31, 46, 0.96) 0%, rgba(14, 19, 29, 0.99) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    transition: all 0.25s ease;
+  .dark .god-card,
+  .dark .neon-card {
+    background: linear-gradient(180deg, #16161a 0%, #0e0e11 100%);
+    box-shadow: 0 8px 24px hsl(0 0% 0% / 0.45);
   }
 
-  .god-card:hover {
-    border-color: rgba(245, 158, 11, 0.65);
-    box-shadow: 0 0 22px rgba(245, 158, 11, 0.18);
-    transform: translateY(-3px);
+  .dark .god-card:hover,
+  .dark .neon-card:hover {
+    border-color: rgba(237, 28, 59, 0.75);
+    box-shadow: 0 0 22px rgba(237, 28, 59, 0.24);
   }
 
-  .gradient-primary {
-    background: linear-gradient(90deg, hsl(38 92% 48%), hsl(24 95% 53%) 50%, hsl(38 92% 52%));
-    color: hsl(222 47% 7%);
-  }
-
-  .gradient-accent {
-    background: linear-gradient(90deg, hsl(0 84% 55%), hsl(24 95% 53%));
-  }
-
+  .gradient-primary,
+  .gradient-accent,
   .galaxy-button {
-    background: linear-gradient(90deg, hsl(38 92% 48%), hsl(24 95% 53%) 50%, hsl(38 92% 52%));
-    color: hsl(222 47% 7%);
+    background: linear-gradient(90deg, hsl(350 85% 50%), hsl(0 82% 45%));
+    color: #ffffff;
     font-weight: 800;
-    box-shadow: 0 4px 16px hsl(38 92% 50% / 0.35);
+    box-shadow: 0 4px 14px hsl(350 85% 50% / 0.32);
+    transition: filter 0.2s ease, box-shadow 0.2s ease;
   }
 
-  .galaxy-button:hover {
-    filter: brightness(1.08);
-    box-shadow: 0 6px 22px hsl(38 92% 50% / 0.5);
+  .galaxy-button:hover,
+  .gradient-primary:hover {
+    filter: brightness(1.07);
+    box-shadow: 0 6px 20px hsl(350 85% 50% / 0.45);
   }
 
   .neon-purple {
-    box-shadow: 0 4px 16px hsl(38 92% 50% / 0.25);
+    box-shadow: 0 4px 14px hsl(350 85% 50% / 0.22);
   }
 }
 
