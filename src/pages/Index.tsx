@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Flame,
+  Home,
   Loader2,
   Package,
   ShieldCheck,
@@ -296,7 +297,6 @@ const Index = () => {
     return grouped;
   }, [accountRows]);
 
-  // Danh sách từng mã số acc bên trong mỗi loại sản phẩm
   const codeItemsByProductId = useMemo(() => {
     const result: Record<string, AccountCodeItem[]> = {};
 
@@ -345,19 +345,33 @@ const Index = () => {
     return source.slice(0, 5);
   }, [products]);
 
+  const activeCategory = useMemo(() => {
+    if (!activeCategorySlug) return null;
+    return (
+      categories.find(
+        (c) => normalizeKey(c.slug) === normalizeKey(activeCategorySlug) || c.id === activeCategorySlug
+      ) || null
+    );
+  }, [activeCategorySlug, categories]);
+
   const activeProduct = useMemo(() => {
     if (activeProductId) {
       return products.find((p) => p.id === activeProductId) || null;
     }
-    if (activeCategorySlug) {
-      const cat = categories.find((c) => c.slug === activeCategorySlug);
-      if (cat) {
-        const list = getProductsForCategory(cat);
-        return list[0] || null;
-      }
+    if (activeCategory) {
+      const list = getProductsForCategory(activeCategory);
+      return list[0] || null;
     }
     return null;
-  }, [activeProductId, activeCategorySlug, products, categories]);
+  }, [activeProductId, activeCategory, products]);
+
+  const isDetailView = Boolean(activeProduct || activeCategory);
+
+  const detailTitle = activeProduct
+    ? activeProduct.name
+    : activeCategory
+      ? activeCategory.name
+      : "";
 
   const activeCodeItems = useMemo(() => {
     if (!activeProduct) return [];
@@ -378,9 +392,16 @@ const Index = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleOpenEmptyCategory = (category: Category) => {
+    setCurrentPage(1);
+    setSearchParams({ "danh-muc": category.slug || category.id });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handleBackToHome = () => {
     setCurrentPage(1);
     setSearchParams({});
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleBuySpecificCode = (item: AccountCodeItem) => {
@@ -427,6 +448,28 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] flex flex-col">
+      {/* Hiệu ứng nổi thẻ & viền sáng nhấp nháy chuyển màu đỏ sang cam nhạt */}
+      <style>{`
+        @keyframes categoryRedOrangeGlow {
+          0%, 100% {
+            border-color: #ef4444;
+            box-shadow: 0 14px 28px -6px rgba(239, 68, 68, 0.34), 0 0 0 3px rgba(239, 68, 68, 0.32);
+          }
+          50% {
+            border-color: #fdba74;
+            box-shadow: 0 18px 34px -6px rgba(251, 146, 60, 0.42), 0 0 0 4px rgba(253, 186, 116, 0.55);
+          }
+        }
+        .category-card-glow {
+          border: 2px solid transparent;
+          transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .category-card-glow:hover {
+          transform: translateY(-6px);
+          animation: categoryRedOrangeGlow 1.1s infinite ease-in-out;
+        }
+      `}</style>
+
       <WelcomePopup />
       <Header />
 
@@ -435,15 +478,14 @@ const Index = () => {
           <div className="flex justify-center py-20">
             <Loader2 className="h-8 w-8 animate-spin text-red-500" />
           </div>
-        ) : activeProduct ? (
+        ) : isDetailView ? (
           /* =====================================================================
-             BÊN TRONG 1 DANH MỤC / LOẠI ACC:
-             Hàng trên: DANH MỤC (trái) — TÊN LOẠI ACC CAM ĐỎ (phải)
-             Bên dưới: Lưới 4 cột mã số acc (#82118...) + nút "Múc bằng ngay"
-             Cuối trang: Phân trang < 1 >
+             BÊN TRONG 1 DANH MỤC:
+             - Nếu chưa có hàng -> Hiện thông báo "Đang hết hàng"
+             - Nếu có hàng -> Hiện lưới 4 cột mã số acc + nút "Múc bằng ngay"
              ===================================================================== */
           <section className="space-y-4">
-            {/* Thanh tiêu đề trên cùng giống hệt ảnh mẫu */}
+            {/* Thanh tiêu đề trên cùng: DANH MỤC (trái) — TÊN DANH MỤC ĐỎ CAM (phải) */}
             <div className="flex items-center justify-between pt-1">
               <button
                 type="button"
@@ -453,24 +495,39 @@ const Index = () => {
                 {t("DANH MỤC", "CATEGORIES")}
               </button>
 
-              <h1 className="text-xs font-black uppercase tracking-wide text-[#EA580C] sm:text-sm">
-                {t(activeProduct.name)}
+              <h1 className="text-xs font-black uppercase tracking-wide text-[#DC2626] sm:text-sm">
+                {t(detailTitle)}
               </h1>
             </div>
 
-            {/* Lưới các thẻ mã số acc */}
             {paginatedCodeItems.length === 0 ? (
-              <div className="rounded-2xl bg-white py-16 text-center shadow-2xs ring-1 ring-slate-100">
-                <p className="text-sm font-bold text-slate-500">
-                  {t("Hiện chưa có mã số acc nào trong mục này.", "No account codes available here.")}
-                </p>
-                <button
-                  type="button"
-                  onClick={handleBackToHome}
-                  className="btn-orange-red mt-4 rounded-lg px-5 py-2 text-xs font-extrabold uppercase"
-                >
-                  {t("Quay lại danh mục", "Back to Categories")}
-                </button>
+              /* Khung thông báo Đang hết hàng ở chính giữa màn hình */
+              <div className="flex min-h-[54vh] items-center justify-center py-8">
+                <div className="w-full max-w-[420px] rounded-2xl bg-white px-7 py-9 text-center shadow-[0_10px_30px_rgba(15,23,42,0.07)] ring-1 ring-slate-100">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FFE4E6] text-[#F43F5E]">
+                    <Package className="h-7 w-7 stroke-[2]" />
+                  </div>
+
+                  <h2 className="mt-4 text-lg font-black text-slate-900">
+                    {t("Đang hết hàng", "Out of stock")}
+                  </h2>
+
+                  <p className="mx-auto mt-2 max-w-[300px] text-xs font-semibold leading-relaxed text-slate-500">
+                    {t(
+                      "Danh mục này tạm thời hết tài khoản. Shop đang cập nhật thêm, bạn quay lại sau nhé!",
+                      "This category is temporarily out of accounts. Please check back later!"
+                    )}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={handleBackToHome}
+                    className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F43F5E] via-[#F97316] to-[#FB923C] px-6 py-2.5 text-xs font-extrabold text-white shadow-[0_6px_18px_rgba(249,115,22,0.35)] transition hover:opacity-95"
+                  >
+                    <Home className="h-3.5 w-3.5" />
+                    <span>{t("Xem danh mục khác", "Browse other categories")}</span>
+                  </button>
+                </div>
               </div>
             ) : (
               <>
@@ -478,9 +535,8 @@ const Index = () => {
                   {paginatedCodeItems.map((item) => (
                     <div
                       key={item.accountId}
-                      className="group overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 ring-slate-100 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(234,88,12,0.14)] hover:ring-orange-200"
+                      className="category-card-glow group overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)]"
                     >
-                      {/* Ảnh sản phẩm bo góc + Badge mã số nền đen #82118 góc trái trên */}
                       <div
                         onClick={() => setPreviewItem(item)}
                         className="relative aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-xl bg-slate-900"
@@ -500,7 +556,6 @@ const Index = () => {
                           </div>
                         )}
 
-                        {/* Nhãn mã số nền đen bo tròn góc trái trên */}
                         <span className="absolute left-2 top-2 rounded-full bg-black/80 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-2xs">
                           #{item.code}
                         </span>
@@ -512,7 +567,6 @@ const Index = () => {
                         )}
                       </div>
 
-                      {/* Thông tin bên dưới ảnh: Tên loại acc + Giá đỏ cam + Nút Múc bằng ngay */}
                       <div className="px-0.5 pt-2.5 pb-0.5">
                         <p
                           onClick={() => setPreviewItem(item)}
@@ -614,7 +668,7 @@ const Index = () => {
           </section>
         ) : (
           /* =====================================================================
-             TRANG CHỦ: DANH MỤC ACC (Danh mục TÊN -> Thẻ Loại Acc)
+             TRANG CHỦ: CÁC DANH MỤC VỚI HIỆU ỨNG NỔI + VIỀN SÁNG ĐỎ CAM NHẤP NHÁY
              ===================================================================== */
           <>
             <section
@@ -970,13 +1024,24 @@ const Index = () => {
 
                       {categoryProducts.length === 0 ? (
                         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                          <div className="overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)] ring-1 ring-slate-100">
+                          <div
+                            onClick={() => handleOpenEmptyCategory(category)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                handleOpenEmptyCategory(category);
+                              }
+                            }}
+                            className="category-card-glow group cursor-pointer overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)]"
+                          >
                             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-slate-900">
                               {category.image_url ? (
                                 <img
                                   src={category.image_url}
                                   alt={category.name}
-                                  className="h-full w-full object-cover"
+                                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                                 />
                               ) : (
                                 <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-red-950 p-3 text-center">
@@ -1000,7 +1065,7 @@ const Index = () => {
                                 </span>
                               </div>
 
-                              <h3 className="mt-2 line-clamp-1 text-xs font-black uppercase text-slate-900 sm:text-sm">
+                              <h3 className="mt-2 line-clamp-1 text-xs font-black uppercase text-slate-900 transition-colors group-hover:text-[#EA580C] sm:text-sm">
                                 {t(category.name)}
                               </h3>
 
@@ -1041,7 +1106,7 @@ const Index = () => {
                                     handleOpenProductCodes(product.id);
                                   }
                                 }}
-                                className="group cursor-pointer overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)] ring-1 ring-slate-100 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(234,88,12,0.14)] hover:ring-orange-300"
+                                className="category-card-glow group cursor-pointer overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)]"
                               >
                                 <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-slate-900">
                                   {cardImage ? (
