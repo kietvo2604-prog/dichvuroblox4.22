@@ -4,7 +4,6 @@ import Header from "@/components/Header";
 import ProductSection from "@/components/ProductSection";
 import Footer from "@/components/Footer";
 import WelcomePopup from "@/components/WelcomePopup";
-import GodFlashSale from "@/components/GodFlashSale";
 import { supabase } from "@/integrations/supabase/client";
 import { useStorePrefs } from "@/contexts/StorePrefsContext";
 import {
@@ -157,6 +156,13 @@ const maskUsername = (raw?: string): string => {
   return `${base.slice(0, 4)}***`;
 };
 
+const getSecondsUntilMidnight = (): number => {
+  const now = new Date();
+  const midnight = new Date(now);
+  midnight.setHours(23, 59, 59, 999);
+  return Math.max(0, Math.floor((midnight.getTime() - now.getTime()) / 1000));
+};
+
 const TELCOS = ["Viettel", "Vinaphone", "Mobifone", "VNMobi", "Zing"];
 
 const Index = () => {
@@ -174,6 +180,7 @@ const Index = () => {
   const [recentPurchases, setRecentPurchases] = useState<RecentPurchase[]>([]);
   const [loading, setLoading] = useState(true);
   const [previewItem, setPreviewItem] = useState<AccountCodeItem | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number>(getSecondsUntilMidnight);
 
   // Bộ lọc mã số bên trong danh mục
   const [codeSearch, setCodeSearch] = useState("");
@@ -242,11 +249,22 @@ const Index = () => {
   }, []);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
+    const slideTimer = window.setInterval(() => {
       setActiveSlide((prev) => (prev + 1) % 2);
     }, 6000);
-    return () => window.clearInterval(timer);
+    return () => window.clearInterval(slideTimer);
   }, []);
+
+  useEffect(() => {
+    const countdownTimer = window.setInterval(() => {
+      setSecondsLeft(getSecondsUntilMidnight());
+    }, 1000);
+    return () => window.clearInterval(countdownTimer);
+  }, []);
+
+  const flashHours = String(Math.floor(secondsLeft / 3600)).padStart(2, "0");
+  const flashMinutes = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, "0");
+  const flashSeconds = String(secondsLeft % 60).padStart(2, "0");
 
   // Mỗi danh mục chứa 1 sản phẩm đại diện cùng loại
   const primaryProductByCategory = useMemo(() => {
@@ -322,6 +340,12 @@ const Index = () => {
     });
     return map;
   }, [categories]);
+
+  const flashSaleProducts = useMemo(() => {
+    const available = products.filter((p) => p.stock > 0);
+    const source = available.length > 0 ? available : products;
+    return source.slice(0, 5);
+  }, [products]);
 
   const activeCategory = useMemo(
     () => categories.find((c) => c.slug === activeCategorySlug) || null,
@@ -876,12 +900,108 @@ const Index = () => {
               </div>
             </section>
 
-            {/* Dải Săn Sale Giảm Giá */}
-            <GodFlashSale
-              products={products}
-              categorySlugMap={categorySlugMap}
-              onSelectCategory={(slug) => handleOpenCategory(slug)}
-            />
+            {/* Dải Săn Sale Giảm Giá (Tích hợp trực tiếp, không cần file ngoài) */}
+            {flashSaleProducts.length > 0 && (
+              <section
+                aria-label={t("Săn Sale Giảm Giá", "Flash Sale")}
+                className="god-sale-banner relative overflow-hidden rounded-2xl p-4 shadow-md sm:p-5"
+              >
+                <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/15 blur-2xl" />
+
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-2 text-white">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/20 backdrop-blur-xs">
+                        <Flame className="h-4 w-4 fill-amber-200 text-amber-200" />
+                      </span>
+                      <h2 className="text-base font-black italic tracking-tight text-white drop-shadow-xs sm:text-xl">
+                        {t("Săn Sale Giảm Giá Nha Anh Em", "Daily Flash Sale Deals")}
+                      </h2>
+                    </div>
+
+                    <div className="inline-flex flex-col items-center rounded-xl bg-white px-5 py-1.5 shadow-xs">
+                      <span className="text-orange-red text-sm font-black tracking-wide sm:text-base">
+                        00:00 - 23:59
+                      </span>
+                      <span className="text-[11px] font-bold text-slate-700">
+                        {t("Đang diễn ra", "Happening now")}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-white">
+                    <span className="mr-1 hidden text-xs font-extrabold uppercase tracking-wider text-white/90 sm:inline">
+                      {t("Kết thúc sau:", "Ends in:")}
+                    </span>
+                    {[flashHours, flashMinutes, flashSeconds].map((unit, idx) => (
+                      <div key={idx} className="flex items-center gap-1.5">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-sm font-black text-[#E11D48] shadow-xs">
+                          {unit}
+                        </span>
+                        {idx < 2 && <span className="font-black text-white">:</span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="relative z-10 mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+                  {flashSaleProducts.map((product) => {
+                    const shortCode = `MS-${product.id.slice(0, 4).toUpperCase()}`;
+                    const targetSlug = categorySlugMap[product.category];
+                    return (
+                      <button
+                        key={product.id}
+                        type="button"
+                        onClick={() => {
+                          if (targetSlug) handleOpenCategory(targetSlug);
+                        }}
+                        className="group flex flex-col overflow-hidden rounded-xl bg-white text-left shadow-xs transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
+                      >
+                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
+                          {product.image_url ? (
+                            <img
+                              src={product.image_url}
+                              alt={product.name}
+                              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-red-950 p-2 text-center">
+                              <Sparkles className="h-5 w-5 text-amber-400" />
+                              <span className="mt-1 line-clamp-1 text-[10px] font-extrabold uppercase text-white/90">
+                                {product.category}
+                              </span>
+                            </div>
+                          )}
+
+                          <span className="btn-orange-red absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-black uppercase">
+                            <Zap className="h-2.5 w-2.5" />
+                            Sale
+                          </span>
+
+                          <span className="absolute bottom-1.5 left-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                            {shortCode}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-1 flex-col justify-between p-2.5">
+                          <p className="line-clamp-1 text-xs font-bold text-slate-800 group-hover:text-red-600">
+                            {product.name}
+                          </p>
+                          <div className="mt-1.5 flex items-baseline gap-1">
+                            <span className="text-[11px] font-bold text-slate-600">
+                              {t("Giá:", "Price:")}
+                            </span>
+                            <span className="text-orange-red text-xs font-black sm:text-sm">
+                              {formatPrice(product.price)}
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Dải chạy chữ giao dịch gần đây trên nền trắng */}
             <div className="flex items-center gap-3 overflow-hidden rounded-xl border border-border bg-card px-3.5 py-2 shadow-2xs">
