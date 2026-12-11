@@ -1,2 +1,3 @@
-import { Gamepad2, Phone, MessageCircle, Globe } from "lucide-react";
+const Footer = () => null;
+
 export default Footer;
