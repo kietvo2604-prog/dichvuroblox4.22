@@ -1062,10 +1062,19 @@ const Index = () => {
                   return (
                     <section key={category.id} className="space-y-4">
                       {/* Tiêu đề đúng chuẩn ảnh mẫu: Danh mục + TÊN DANH MỤC CAM IN HOA */}
-                      <h2 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl">
-                        <span>{t("Danh mục", "Category")} </span>
-                        <span className="uppercase text-[#EA580C]">{t(category.name)}</span>
-                      </h2>
+                      <div className="flex items-center justify-between gap-3">
+                        <h2 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl">
+                          <span>{t("Danh mục", "Category")} </span>
+                          <span className="uppercase text-[#EA580C]">{t(category.name)}</span>
+                        </h2>
+                        <Link
+                          to={`/danh-muc/${category.slug}`}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-extrabold text-slate-700 transition hover:border-orange-400 hover:text-orange-600"
+                        >
+                          <span>{t("Khám phá", "Explore")}</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
 
                       {categoryProducts.length === 0 ? (
                         /* Hiển thị thẻ đại diện khi danh mục mới tạo chưa gắn sản phẩm bên trong */
@@ -1129,6 +1138,8 @@ const Index = () => {
                             );
 
                             const cardImage = product.image_url || category.image_url || null;
+                            const isSoldOut =
+                              codeList.length > 0 ? availableCount === 0 : Number(product.stock || 0) <= 0;
 
                             return (
                               <div
@@ -1149,13 +1160,23 @@ const Index = () => {
                                     <img
                                       src={cardImage}
                                       alt={product.name}
-                                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                      className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+                                        isSoldOut ? "grayscale" : ""
+                                      }`}
                                     />
                                   ) : (
                                     <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-red-950 p-3 text-center">
                                       <Package className="h-8 w-8 text-amber-400" />
                                       <span className="mt-1 line-clamp-1 text-xs font-black uppercase text-white/90">
                                         {product.name}
+                                      </span>
+                                    </div>
+                                  )}
+
+                                  {isSoldOut && (
+                                    <div className="absolute inset-0 flex items-center justify-center bg-black/55">
+                                      <span className="rounded-md bg-white/95 px-3 py-1 text-xs font-black uppercase tracking-wide text-red-600 shadow">
+                                        {t("Hết hàng", "Sold out")}
                                       </span>
                                     </div>
                                   )}
