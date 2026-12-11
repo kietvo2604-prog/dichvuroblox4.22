@@ -27,11 +27,20 @@ import {
   Zap,
 } from "lucide-react";
 
-type Category = { id: string; name: string; slug: string; image_url: string | null; sort_order: number };
+type Category = {
+  id: string;
+  name: string;
+  slug: string;
+  image_url: string | null;
+  sort_order: number;
+};
+
 type Product = {
   id: string;
   name: string;
   price: number;
+  original_price?: number | null;
+  sold_count?: number | null;
   stock: number;
   description: string | null;
   category: string;
@@ -156,6 +165,10 @@ const maskUsername = (raw?: string): string => {
   return `${base.slice(0, 4)}***`;
 };
 
+const formatVndComma = (value: number): string => {
+  return `${Math.round(value).toLocaleString("en-US")}đ`;
+};
+
 const getSecondsUntilMidnight = (): number => {
   const now = new Date();
   const midnight = new Date(now);
@@ -182,7 +195,7 @@ const Index = () => {
   const [previewItem, setPreviewItem] = useState<AccountCodeItem | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(getSecondsUntilMidnight);
 
-  // Bộ lọc mã số bên trong danh mục
+  // Bộ lọc mã số bên trong từng loại acc
   const [codeSearch, setCodeSearch] = useState("");
   const [priceFilter, setPriceFilter] = useState<"all" | "under50" | "50to200" | "over200">("all");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
@@ -193,6 +206,7 @@ const Index = () => {
   const [cardCode, setCardCode] = useState("");
   const [cardSerial, setCardSerial] = useState("");
 
+  const activeProductId = searchParams.get("san-pham") || "";
   const activeCategorySlug = searchParams.get("danh-muc") || "";
 
   useEffect(() => {
@@ -266,17 +280,16 @@ const Index = () => {
   const flashMinutes = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, "0");
   const flashSeconds = String(secondsLeft % 60).padStart(2, "0");
 
-  // Mỗi danh mục chứa 1 sản phẩm đại diện cùng loại
-  const primaryProductByCategory = useMemo(() => {
-    const map: Record<string, Product> = {};
+  // Nhóm các sản phẩm (loại acc) theo từng Danh mục
+  const productsByCategory = useMemo(() => {
+    const grouped: Record<string, Product[]> = {};
     products.forEach((product) => {
-      if (!map[product.category]) {
-        map[product.category] = product;
-      }
+      (grouped[product.category] ||= []).push(product);
     });
-    return map;
+    return grouped;
   }, [products]);
 
+  // Nhóm các dòng tài khoản kho theo product_id
   const accountsByProductId = useMemo(() => {
     const grouped: Record<string, RawAccountRow[]> = {};
     accountRows.forEach((row) => {
@@ -285,61 +298,47 @@ const Index = () => {
     return grouped;
   }, [accountRows]);
 
-  // Danh sách mã số acc thuộc sản phẩm cùng loại trong từng danh mục
-  const codeItemsByCategory = useMemo(() => {
+  // Xây dựng danh sách mã số acc (#MS-001, #MS-002...) cho từng Product
+  const codeItemsByProductId = useMemo(() => {
     const result: Record<string, AccountCodeItem[]> = {};
 
-    categories.forEach((cat) => {
-      const mainProduct = primaryProductByCategory[cat.name];
-      if (!mainProduct) {
-        result[cat.name] = [];
-        return;
-      }
-
-      const rawList = accountsByProductId[mainProduct.id] || [];
+    products.forEach((product) => {
+      const rawList = accountsByProductId[product.id] || [];
       if (rawList.length > 0) {
-        result[cat.name] = rawList.map((row, idx) => {
+        result[product.id] = rawList.map((row, idx) => {
           const sold =
             Boolean(row.is_sold) ||
             (typeof row.status === "string" && row.status.toLowerCase() === "sold");
           return {
             accountId: row.id,
-            productId: mainProduct.id,
+            productId: product.id,
             code: row.account_code?.trim() || `MS-${String(idx + 1).padStart(3, "0")}`,
-            title: mainProduct.name,
-            price: Number(row.custom_price ?? mainProduct.price),
-            imageUrl: row.preview_image || mainProduct.image_url || cat.image_url || null,
-            note: row.account_note || mainProduct.description || mainProduct.name,
+            title: product.name,
+            price: Number(row.custom_price ?? product.price),
+            imageUrl: row.preview_image || product.image_url || null,
+            note: row.account_note || product.description || product.name,
             isSold: sold,
           };
         });
-      } else if (mainProduct.stock > 0) {
-        const count = Math.min(mainProduct.stock, 50);
-        result[cat.name] = Array.from({ length: count }, (_, idx) => ({
-          accountId: `${mainProduct.id}-slot-${idx + 1}`,
-          productId: mainProduct.id,
+      } else if (product.stock > 0) {
+        const count = Math.min(product.stock, 50);
+        result[product.id] = Array.from({ length: count }, (_, idx) => ({
+          accountId: `${product.id}-slot-${idx + 1}`,
+          productId: product.id,
           code: `MS-${String(idx + 1).padStart(3, "0")}`,
-          title: mainProduct.name,
-          price: mainProduct.price,
-          imageUrl: mainProduct.image_url || cat.image_url || null,
-          note: mainProduct.description || mainProduct.name,
+          title: product.name,
+          price: product.price,
+          imageUrl: product.image_url || null,
+          note: product.description || product.name,
           isSold: false,
         }));
       } else {
-        result[cat.name] = [];
+        result[product.id] = [];
       }
     });
 
     return result;
-  }, [categories, primaryProductByCategory, accountsByProductId]);
-
-  const categorySlugMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    categories.forEach((c) => {
-      map[c.name] = c.slug;
-    });
-    return map;
-  }, [categories]);
+  }, [products, accountsByProductId]);
 
   const flashSaleProducts = useMemo(() => {
     const available = products.filter((p) => p.stock > 0);
@@ -347,18 +346,24 @@ const Index = () => {
     return source.slice(0, 5);
   }, [products]);
 
-  const activeCategory = useMemo(
-    () => categories.find((c) => c.slug === activeCategorySlug) || null,
-    [categories, activeCategorySlug]
-  );
-
-  const activeMainProduct = activeCategory
-    ? primaryProductByCategory[activeCategory.name] || null
-    : null;
+  // Xác định loại acc (Product) đang mở xem danh sách mã số bên trong
+  const activeProduct = useMemo(() => {
+    if (activeProductId) {
+      return products.find((p) => p.id === activeProductId) || null;
+    }
+    if (activeCategorySlug) {
+      const cat = categories.find((c) => c.slug === activeCategorySlug);
+      if (cat) {
+        const list = productsByCategory[cat.name] || [];
+        return list[0] || null;
+      }
+    }
+    return null;
+  }, [activeProductId, activeCategorySlug, products, categories, productsByCategory]);
 
   const filteredCodeItems = useMemo(() => {
-    if (!activeCategory) return [];
-    const list = codeItemsByCategory[activeCategory.name] || [];
+    if (!activeProduct) return [];
+    const list = codeItemsByProductId[activeProduct.id] || [];
 
     return list.filter((item) => {
       if (onlyAvailable && item.isSold) return false;
@@ -376,17 +381,17 @@ const Index = () => {
       }
       return true;
     });
-  }, [activeCategory, codeItemsByCategory, codeSearch, priceFilter, onlyAvailable]);
+  }, [activeProduct, codeItemsByProductId, codeSearch, priceFilter, onlyAvailable]);
 
-  const handleOpenCategory = (slug: string) => {
+  const handleOpenProductCodes = (productId: string) => {
     setCodeSearch("");
     setPriceFilter("all");
     setOnlyAvailable(false);
-    setSearchParams({ "danh-muc": slug });
+    setSearchParams({ "san-pham": productId });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleBackToCategories = () => {
+  const handleBackToHome = () => {
     setSearchParams({});
   };
 
@@ -414,8 +419,8 @@ const Index = () => {
 
   const tickerItems = useMemo(() => {
     const fallback: RecentPurchase[] = [
-      { buyer: "Minh***", productName: "Acc #MS-001 Godhuman + CDK", amount: 50000 },
-      { buyer: "Kiet***", productName: "Acc #MS-008 Race V4 Full Gear", amount: 40000 },
+      { buyer: "Minh***", productName: "Acc #MS-001 Tộc V4 Ghoul Full Gear", amount: 200000 },
+      { buyer: "Kiet***", productName: "Acc #MS-008 100% Trái Lôi", amount: 50000 },
       { buyer: "Hoang***", productName: "Acc #MS-015 Level Max 2800", amount: 25000 },
     ];
     const source = recentPurchases.length > 0 ? recentPurchases : fallback;
@@ -433,47 +438,49 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-screen bg-[#F8F9FA] flex flex-col">
       <WelcomePopup />
       <Header />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-7 px-4 py-6">
         {loading ? (
           <div className="flex justify-center py-20">
             <Loader2 className="h-8 w-8 animate-spin text-red-500" />
           </div>
-        ) : activeCategory ? (
+        ) : activeProduct ? (
           /* =====================================================================
-             BÊN TRONG DANH MỤC: 1 SẢN PHẨM CÙNG LOẠI CHỨA NHIỀU MÃ SỐ ACC
+             BÊN TRONG 1 LOẠI ACC: HIỂN THỊ TOÀN BỘ MÃ SỐ (#MS-001, #MS-002...)
              ===================================================================== */
           <section className="space-y-5">
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <button
                   type="button"
-                  onClick={handleBackToCategories}
-                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2 text-xs font-extrabold uppercase text-foreground transition hover:border-red-400 hover:text-red-600"
+                  onClick={handleBackToHome}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-extrabold uppercase text-slate-800 transition hover:border-orange-400 hover:text-orange-600"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   <span>{t("Quay lại danh mục", "Back to Categories")}</span>
                 </button>
 
-                <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
                   <span>{t("Danh mục", "Category")}</span>
                   <span>/</span>
-                  <span className="text-orange-red font-extrabold uppercase">
-                    {t(activeCategory.name)}
+                  <span>{t(activeProduct.category)}</span>
+                  <span>/</span>
+                  <span className="font-extrabold uppercase text-[#EA580C]">
+                    {t(activeProduct.name)}
                   </span>
                 </div>
               </div>
 
               <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-3.5">
-                  {activeCategory.image_url || activeMainProduct?.image_url ? (
+                  {activeProduct.image_url ? (
                     <img
-                      src={activeCategory.image_url || activeMainProduct?.image_url || ""}
-                      alt={activeCategory.name}
-                      className="h-16 w-16 rounded-xl border border-border object-cover shadow-xs"
+                      src={activeProduct.image_url}
+                      alt={activeProduct.name}
+                      className="h-16 w-24 rounded-xl border border-slate-200 object-cover shadow-2xs"
                     />
                   ) : (
                     <div className="btn-orange-red flex h-16 w-16 items-center justify-center rounded-xl">
@@ -481,51 +488,54 @@ const Index = () => {
                     </div>
                   )}
                   <div className="space-y-1">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-extrabold uppercase text-red-600">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-0.5 text-[11px] font-extrabold uppercase text-[#EA580C]">
                       <Hash className="h-3 w-3" />
-                      {t("1 Loại Acc • Nhiều Mã Số", "1 Product Type • Multiple Codes")}
+                      {t("Chọn mã số tài khoản", "Select Account Code")}
                     </span>
-                    <h1 className="text-xl font-black uppercase text-foreground sm:text-2xl">
-                      {activeMainProduct ? t(activeMainProduct.name) : t(activeCategory.name)}
+                    <h1 className="text-xl font-black uppercase text-slate-900 sm:text-2xl">
+                      {t(activeProduct.name)}
                     </h1>
-                    {activeMainProduct?.description && (
-                      <p className="text-xs font-medium text-muted-foreground">
-                        {activeMainProduct.description}
+                    {activeProduct.description && (
+                      <p className="text-xs font-medium text-slate-500">
+                        {activeProduct.description}
                       </p>
                     )}
                   </div>
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <div className="rounded-xl border border-border bg-background px-4 py-2 text-center">
-                    <p className="text-[11px] font-bold text-muted-foreground">
-                      {t("Tổng mã số", "Total Codes")}
+                  <div className="rounded-xl bg-[#DCFCE7] px-4 py-2 text-center">
+                    <p className="text-[11px] font-bold text-[#15803D]">
+                      {t("Còn lại", "Available")}
                     </p>
-                    <p className="text-base font-black text-foreground">
-                      {(codeItemsByCategory[activeCategory.name] || []).length}
+                    <p className="text-base font-black text-[#15803D]">
+                      {(codeItemsByProductId[activeProduct.id] || []).filter((i) => !i.isSold).length}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-red-200 bg-red-50/70 px-4 py-2 text-center">
-                    <p className="text-[11px] font-bold text-red-600">
-                      {t("Chưa bán", "Available")}
+                  <div className="rounded-xl bg-[#DBEAFE] px-4 py-2 text-center">
+                    <p className="text-[11px] font-bold text-[#1D4ED8]">
+                      {t("Đã múc", "Sold")}
                     </p>
-                    <p className="text-orange-red text-base font-black">
-                      {(codeItemsByCategory[activeCategory.name] || []).filter((i) => !i.isSold).length}
+                    <p className="text-base font-black text-[#1D4ED8]">
+                      {(
+                        Number(activeProduct.sold_count || 0) +
+                        (codeItemsByProductId[activeProduct.id] || []).filter((i) => i.isSold).length
+                      ).toLocaleString("en-US")}
                     </p>
                   </div>
                 </div>
               </div>
 
               {/* Thanh tìm kiếm theo Mã số acc + Lọc giá */}
-              <div className="mt-5 grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-12">
+              <div className="mt-5 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-12">
                 <div className="relative sm:col-span-5">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
                     value={codeSearch}
                     onChange={(e) => setCodeSearch(e.target.value)}
                     placeholder={t("Tìm theo mã số (VD: MS-001)...", "Search by code (e.g. MS-001)...")}
-                    className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-xs font-medium text-foreground outline-none focus:border-red-500"
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs font-medium text-slate-900 outline-none focus:border-orange-500 focus:bg-white"
                   />
                 </div>
 
@@ -533,31 +543,31 @@ const Index = () => {
                   <select
                     value={priceFilter}
                     onChange={(e) => setPriceFilter(e.target.value as "all" | "under50" | "50to200" | "over200")}
-                    className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs font-bold text-foreground outline-none focus:border-red-500"
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 outline-none focus:border-orange-500 focus:bg-white"
                   >
                     <option value="all">{t("Tất cả mức giá", "All Prices")}</option>
-                    <option value="under50">{t("Dưới 50.000đ", "Under 50,000đ")}</option>
-                    <option value="50to200">{t("Từ 50.000đ - 200.000đ", "50,000đ - 200,000đ")}</option>
-                    <option value="over200">{t("Trên 200.000đ", "Over 200,000đ")}</option>
+                    <option value="under50">{t("Dưới 50,000đ", "Under 50,000đ")}</option>
+                    <option value="50to200">{t("Từ 50,000đ - 200,000đ", "50,000đ - 200,000đ")}</option>
+                    <option value="over200">{t("Trên 200,000đ", "Over 200,000đ")}</option>
                   </select>
                 </div>
 
-                <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-xs font-bold text-foreground select-none hover:border-red-400 sm:col-span-3">
+                <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 select-none hover:border-orange-400 sm:col-span-3">
                   <input
                     type="checkbox"
                     checked={onlyAvailable}
                     onChange={(e) => setOnlyAvailable(e.target.checked)}
-                    className="h-4 w-4 accent-red-600"
+                    className="h-4 w-4 accent-orange-600"
                   />
                   <span>{t("Chỉ hiện acc chưa bán", "Available only")}</span>
                 </label>
               </div>
             </div>
 
-            {/* Lưới các Mã số acc bên trong sản phẩm cùng loại */}
+            {/* Lưới các Mã số acc bên trong loại acc này */}
             {filteredCodeItems.length === 0 ? (
-              <div className="rounded-2xl border border-border bg-card py-14 text-center">
-                <p className="text-sm font-bold text-muted-foreground">
+              <div className="rounded-2xl bg-white py-14 text-center shadow-sm ring-1 ring-slate-200/70">
+                <p className="text-sm font-bold text-slate-500">
                   {t("Hiện chưa có mã số acc nào trong mục này.", "No account codes available here.")}
                 </p>
               </div>
@@ -566,12 +576,12 @@ const Index = () => {
                 {filteredCodeItems.map((item) => (
                   <div
                     key={item.accountId}
-                    className="neon-card group flex flex-col justify-between overflow-hidden rounded-2xl"
+                    className="group flex flex-col justify-between overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 ring-slate-100 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(234,88,12,0.14)] hover:ring-orange-300"
                   >
                     <div>
                       <div
                         onClick={() => setPreviewItem(item)}
-                        className="relative aspect-[16/10] w-full cursor-pointer overflow-hidden bg-slate-900"
+                        className="relative aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-xl bg-slate-900"
                       >
                         {item.imageUrl ? (
                           <img
@@ -588,13 +598,13 @@ const Index = () => {
                           </div>
                         )}
 
-                        <span className="btn-orange-red absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-black shadow">
+                        <span className="btn-orange-red absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-black shadow">
                           <Hash className="h-3 w-3" />
                           {item.code}
                         </span>
 
                         <span
-                          className={`absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase shadow ${
+                          className={`absolute right-2 top-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase shadow ${
                             item.isSold
                               ? "bg-slate-800/90 text-slate-300"
                               : "bg-emerald-500 text-white"
@@ -614,29 +624,29 @@ const Index = () => {
                         </span>
                       </div>
 
-                      <div className="space-y-2 p-3.5">
+                      <div className="space-y-2 px-1 pt-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-orange-red font-mono text-xs font-black">
+                          <span className="font-mono text-xs font-black text-[#EA580C]">
                             MÃ SỐ: #{item.code}
                           </span>
-                          <span className="text-[11px] font-semibold text-muted-foreground">
+                          <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#15803D]">
                             {t("Tự động 3s", "Instant")}
                           </span>
                         </div>
 
-                        <p className="line-clamp-2 min-h-[38px] rounded-lg border border-border bg-background/70 px-2.5 py-1.5 text-xs font-medium text-foreground">
+                        <p className="line-clamp-2 min-h-[38px] rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 ring-1 ring-slate-100">
                           {item.note || item.title}
                         </p>
                       </div>
                     </div>
 
-                    <div className="space-y-2.5 px-3.5 pb-3.5 pt-1">
-                      <div className="flex items-baseline justify-between border-t border-border pt-2">
-                        <span className="text-xs font-bold text-muted-foreground">
+                    <div className="space-y-2.5 px-1 pb-1 pt-2">
+                      <div className="flex items-baseline justify-between border-t border-slate-100 pt-2">
+                        <span className="text-xs font-bold text-slate-500">
                           {t("Giá bán:", "Price:")}
                         </span>
-                        <span className="text-orange-red text-base font-black">
-                          {formatPrice(item.price)}
+                        <span className="text-base font-black text-[#DC2626]">
+                          {formatVndComma(item.price)}
                         </span>
                       </div>
 
@@ -644,7 +654,7 @@ const Index = () => {
                         <button
                           type="button"
                           onClick={() => setPreviewItem(item)}
-                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-border bg-card py-2 text-xs font-extrabold text-foreground transition hover:border-red-400 hover:text-red-600"
+                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white py-2 text-xs font-extrabold text-slate-700 transition hover:border-orange-400 hover:text-orange-600"
                         >
                           <Eye className="h-3.5 w-3.5" />
                           <span>{t("Xem ảnh", "Preview")}</span>
@@ -666,21 +676,21 @@ const Index = () => {
             )}
 
             {/* Giữ ProductSection ẩn để tái sử dụng nguyên vẹn modal thanh toán hiện tại */}
-            {activeMainProduct && (
+            {activeProduct && (
               <div ref={hiddenCheckoutRef} className="hidden" aria-hidden="true">
                 <ProductSection
-                  title={t(activeMainProduct.name)}
-                  imageUrl={activeMainProduct.image_url || undefined}
+                  title={t(activeProduct.name)}
+                  imageUrl={activeProduct.image_url || undefined}
                   products={[
                     {
-                      id: activeMainProduct.id,
-                      name: activeMainProduct.name,
-                      price: formatPrice(activeMainProduct.price),
-                      numericPrice: activeMainProduct.price,
-                      stock: activeMainProduct.stock,
-                      description: activeMainProduct.description || "",
-                      product_type: activeMainProduct.product_type,
-                      account_availability: activeMainProduct.account_availability,
+                      id: activeProduct.id,
+                      name: activeProduct.name,
+                      price: formatPrice(activeProduct.price),
+                      numericPrice: activeProduct.price,
+                      stock: activeProduct.stock,
+                      description: activeProduct.description || "",
+                      product_type: activeProduct.product_type,
+                      account_availability: activeProduct.account_availability,
                     },
                   ]}
                 />
@@ -689,11 +699,14 @@ const Index = () => {
           </section>
         ) : (
           /* =====================================================================
-             TRANG CHỦ: MỖI DANH MỤC HIỂN THỊ 1 LOẠI SẢN PHẨM CHỨA NHIỀU MÃ SỐ
+             TRANG CHỦ: DANH MỤC ACC GIỐNG MẪU (Danh mục TÊN -> Thẻ Loại Acc)
              ===================================================================== */
           <>
-            <section aria-label={t("Banner và nạp nhanh", "Hero banner and quick deposit")} className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <div className="relative overflow-hidden rounded-2xl border border-border bg-card shadow-sm lg:col-span-8 flex flex-col justify-between min-h-[295px]">
+            <section
+              aria-label={t("Banner và nạp nhanh", "Hero banner and quick deposit")}
+              className="grid grid-cols-1 gap-4 lg:grid-cols-12"
+            >
+              <div className="relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:col-span-8 flex flex-col justify-between min-h-[295px]">
                 {bannerImage && activeSlide === 1 ? (
                   <img
                     src={bannerImage}
@@ -713,37 +726,37 @@ const Index = () => {
                             ? t("SHOP ACC & CÀY THUÊ UY TÍN SỐ 1", "#1 AUTOMATED ROBLOX STORE")
                             : t("CHỌN ĐÚNG MÃ SỐ ACC BẠN THÍCH", "PICK YOUR EXACT ACCOUNT CODE")}
                         </span>
-                        <span className="rounded-full border border-border bg-muted px-3 py-1 text-[11px] font-bold text-muted-foreground">
+                        <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-600">
                           {t("Giao tự động 3s", "3s Auto Delivery")}
                         </span>
                       </div>
 
-                      <h1 className="text-2xl font-black uppercase tracking-tight text-foreground sm:text-4xl">
+                      <h1 className="text-2xl font-black uppercase tracking-tight text-slate-900 sm:text-4xl">
                         {activeSlide === 0 ? (
                           <>
                             SHOPKIETZ <span className="text-orange-red">BLOX FRUITS</span>
                           </>
                         ) : (
                           <>
-                            MỖI DANH MỤC <span className="text-orange-red">1 LOẠI ACC VIP</span>
+                            GIẢM GIÁ SỐC <span className="text-orange-red">LÊN ĐẾN 50%</span>
                           </>
                         )}
                       </h1>
 
-                      <div className="storefront-announcement rounded-xl border border-border bg-background/80 px-4 py-3">
+                      <div className="storefront-announcement rounded-xl border border-slate-200/80 bg-slate-50/90 px-4 py-3">
                         {isHtmlDescription ? (
                           <div
-                            className="text-xs font-bold uppercase leading-relaxed text-foreground sm:text-sm"
+                            className="text-xs font-bold uppercase leading-relaxed text-slate-800 sm:text-sm"
                             dangerouslySetInnerHTML={{ __html: sanitizeHtml(shopDescription) }}
                           />
                         ) : descriptionLines.length > 0 ? (
-                          <div className="space-y-1 text-xs font-bold uppercase leading-relaxed text-foreground sm:text-sm">
+                          <div className="space-y-1 text-xs font-bold uppercase leading-relaxed text-slate-800 sm:text-sm">
                             {descriptionLines.map((line, idx) => (
                               <p key={idx}>{renderFormattedLine(line, t)}</p>
                             ))}
                           </div>
                         ) : (
-                          <p className="text-xs font-bold uppercase leading-relaxed text-foreground sm:text-sm">
+                          <p className="text-xs font-bold uppercase leading-relaxed text-slate-800 sm:text-sm">
                             {t("Đọc", "Read")}{" "}
                             <a href="/quy-dinh-nap-the" className="text-orange-red underline underline-offset-2">
                               {t("chính sách", "policies")}
@@ -775,7 +788,7 @@ const Index = () => {
                         </Link>
                         <Link
                           to="/robux-auto"
-                          className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-xs font-extrabold uppercase text-foreground transition hover:border-red-400 hover:text-red-600 sm:text-sm"
+                          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-extrabold uppercase text-slate-800 transition hover:border-orange-400 hover:text-orange-600 sm:text-sm"
                         >
                           <ShieldCheck className="h-4 w-4 text-red-500" />
                           <span>{t("Mua Robux tự động", "Auto Robux")}</span>
@@ -787,7 +800,7 @@ const Index = () => {
                           type="button"
                           onClick={() => setActiveSlide((prev) => (prev === 0 ? 1 : 0))}
                           aria-label="Slide trước"
-                          className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition hover:border-red-400 hover:text-red-500"
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-orange-400 hover:text-orange-500"
                         >
                           <ChevronLeft className="h-4 w-4" />
                         </button>
@@ -795,7 +808,7 @@ const Index = () => {
                           type="button"
                           onClick={() => setActiveSlide((prev) => (prev + 1) % 2)}
                           aria-label="Slide tiếp"
-                          className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition hover:border-red-400 hover:text-red-500"
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-orange-400 hover:text-orange-500"
                         >
                           <ChevronRight className="h-4 w-4" />
                         </button>
@@ -806,10 +819,10 @@ const Index = () => {
               </div>
 
               {/* Khung Nạp Thẻ Cào & Chuyển Khoản nền trắng bên phải */}
-              <div className="rounded-2xl border border-border bg-card p-4 shadow-sm lg:col-span-4 flex flex-col justify-between space-y-3.5">
+              <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 lg:col-span-4 flex flex-col justify-between space-y-3.5">
                 <form onSubmit={handleQuickCardSubmit} className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-black uppercase tracking-wide text-foreground">
+                    <h2 className="text-xs font-black uppercase tracking-wide text-slate-900">
                       {t("NẠP THẺ CÀO", "TOP UP CARD")}
                     </h2>
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600">
@@ -829,7 +842,7 @@ const Index = () => {
                           className={`rounded-md border py-1.5 text-[10px] font-extrabold transition ${
                             active
                               ? "border-red-500 bg-red-50 text-red-600"
-                              : "border-border bg-card text-muted-foreground hover:border-slate-300 hover:text-foreground"
+                              : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-900"
                           }`}
                         >
                           {item}
@@ -841,15 +854,15 @@ const Index = () => {
                   <select
                     value={cardAmount}
                     onChange={(e) => setCardAmount(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground outline-none focus:border-red-500"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none focus:border-red-500"
                   >
                     <option value="">{t("Chọn mệnh giá (sai mất thẻ)", "Select card value")}</option>
-                    <option value="10000">10.000đ</option>
-                    <option value="20000">20.000đ</option>
-                    <option value="50000">50.000đ</option>
-                    <option value="100000">100.000đ</option>
-                    <option value="200000">200.000đ</option>
-                    <option value="500000">500.000đ</option>
+                    <option value="10000">10,000đ</option>
+                    <option value="20000">20,000đ</option>
+                    <option value="50000">50,000đ</option>
+                    <option value="100000">100,000đ</option>
+                    <option value="200000">200,000đ</option>
+                    <option value="500000">500,000đ</option>
                   </select>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -858,14 +871,14 @@ const Index = () => {
                       value={cardCode}
                       onChange={(e) => setCardCode(e.target.value)}
                       placeholder={t("Mã thẻ", "Card code")}
-                      className="h-9 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground outline-none focus:border-red-500"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-red-500"
                     />
                     <input
                       type="text"
                       value={cardSerial}
                       onChange={(e) => setCardSerial(e.target.value)}
                       placeholder={t("Số seri", "Serial")}
-                      className="h-9 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground outline-none focus:border-red-500"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-red-500"
                     />
                   </div>
 
@@ -877,30 +890,30 @@ const Index = () => {
                   </button>
                 </form>
 
-                <div className="border-t border-border pt-3 space-y-2">
+                <div className="border-t border-slate-100 pt-3 space-y-2">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-black uppercase text-foreground">
+                    <span className="font-black uppercase text-slate-900">
                       {t("CHUYỂN KHOẢN", "BANK TRANSFER")}
                     </span>
-                    <span className="text-muted-foreground">
+                    <span className="text-slate-500">
                       {t("Cộng tiền tự động", "Auto credit")}
                     </span>
                   </div>
                   <Link
                     to="/nap-tien"
-                    className="flex items-center justify-between rounded-lg border border-border bg-background/70 px-3 py-2 text-xs font-bold text-foreground transition hover:border-red-400"
+                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-bold text-slate-800 transition hover:border-red-400"
                   >
                     <span className="flex items-center gap-2">
                       <Building2 className="h-4 w-4 text-red-500" />
                       <span>{t("Ngân Hàng / QR Auto 24/7", "Bank / QR Auto 24/7")}</span>
                     </span>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    <ChevronRight className="h-4 w-4 text-slate-400" />
                   </Link>
                 </div>
               </div>
             </section>
 
-            {/* Dải Săn Sale Giảm Giá (Tích hợp trực tiếp, không cần file ngoài) */}
+            {/* Dải Săn Sale Giảm Giá */}
             {flashSaleProducts.length > 0 && (
               <section
                 aria-label={t("Săn Sale Giảm Giá", "Flash Sale")}
@@ -947,14 +960,11 @@ const Index = () => {
                 <div className="relative z-10 mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
                   {flashSaleProducts.map((product) => {
                     const shortCode = `MS-${product.id.slice(0, 4).toUpperCase()}`;
-                    const targetSlug = categorySlugMap[product.category];
                     return (
                       <button
                         key={product.id}
                         type="button"
-                        onClick={() => {
-                          if (targetSlug) handleOpenCategory(targetSlug);
-                        }}
+                        onClick={() => handleOpenProductCodes(product.id)}
                         className="group flex flex-col overflow-hidden rounded-xl bg-white text-left shadow-xs transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
                       >
                         <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
@@ -973,9 +983,8 @@ const Index = () => {
                             </div>
                           )}
 
-                          <span className="btn-orange-red absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-black uppercase">
-                            <Zap className="h-2.5 w-2.5" />
-                            Sale
+                          <span className="btn-orange-red absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-black uppercase">
+                            -50%
                           </span>
 
                           <span className="absolute bottom-1.5 left-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
@@ -987,12 +996,16 @@ const Index = () => {
                           <p className="line-clamp-1 text-xs font-bold text-slate-800 group-hover:text-red-600">
                             {product.name}
                           </p>
-                          <div className="mt-1.5 flex items-baseline gap-1">
-                            <span className="text-[11px] font-bold text-slate-600">
-                              {t("Giá:", "Price:")}
+                          <div className="mt-1.5 flex items-baseline gap-1.5">
+                            <span className="text-xs font-black text-[#DC2626] sm:text-sm">
+                              {formatVndComma(product.price)}
                             </span>
-                            <span className="text-orange-red text-xs font-black sm:text-sm">
-                              {formatPrice(product.price)}
+                            <span className="text-[10px] font-semibold text-slate-400 line-through">
+                              {formatVndComma(
+                                product.original_price && product.original_price > product.price
+                                  ? product.original_price
+                                  : product.price * 2
+                              )}
                             </span>
                           </div>
                         </div>
@@ -1004,146 +1017,147 @@ const Index = () => {
             )}
 
             {/* Dải chạy chữ giao dịch gần đây trên nền trắng */}
-            <div className="flex items-center gap-3 overflow-hidden rounded-xl border border-border bg-card px-3.5 py-2 shadow-2xs">
+            <div className="flex items-center gap-3 overflow-hidden rounded-xl bg-white px-3.5 py-2 shadow-2xs ring-1 ring-slate-200/70">
               <span className="btn-orange-red flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-black uppercase">
                 <Sparkles className="h-3 w-3" />
                 <span>{t("Giao dịch mới", "Live Orders")}</span>
               </span>
               <div className="flex-1 overflow-hidden whitespace-nowrap">
-                <div className="animate-god-marquee gap-8 text-xs text-muted-foreground">
+                <div className="animate-god-marquee gap-8 text-xs text-slate-500">
                   {tickerItems.map((order, idx) => (
                     <span key={idx} className="inline-flex items-center gap-1.5">
-                      <strong className="font-extrabold text-foreground">{order.buyer}</strong>
+                      <strong className="font-extrabold text-slate-900">{order.buyer}</strong>
                       <span>{t("vừa mua", "bought")}</span>
-                      <strong className="font-bold text-foreground">{order.productName}</strong>
-                      <span className="text-orange-red font-extrabold">({formatPrice(order.amount)})</span>
+                      <strong className="font-bold text-slate-800">{order.productName}</strong>
+                      <span className="font-extrabold text-[#DC2626]">({formatVndComma(order.amount)})</span>
                     </span>
                   ))}
                 </div>
               </div>
             </div>
 
-            {/* Lưới Danh Mục: Mỗi danh mục chứa 1 sản phẩm cùng loại */}
-            <section aria-label={t("Danh mục loại sản phẩm", "Product Categories")} className="space-y-4">
-              <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3 shadow-2xs">
-                <div className="flex items-center gap-2.5">
-                  <span className="btn-orange-red flex h-8 w-8 items-center justify-center rounded-lg">
-                    <Layers className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <h2 className="text-sm font-black uppercase tracking-wide text-foreground sm:text-base">
-                      {t("DANH MỤC SẢN PHẨM THEO MÃ SỐ", "ACCOUNT CATEGORIES BY CODE")}
-                    </h2>
-                    <p className="text-[11px] text-muted-foreground">
-                      {t("Mỗi danh mục gồm 1 loại acc với nhiều mã số riêng biệt bên trong", "Each category contains 1 account type with multiple individual codes")}
-                    </p>
-                  </div>
-                </div>
-                <span className="rounded-full border border-border bg-background px-3 py-1 text-xs font-extrabold text-foreground">
-                  {categories.length} {t("danh mục", "categories")}
-                </span>
-              </div>
+            {/* =====================================================================
+                DANH SÁCH CÁC DANH MỤC THEO MẪU ẢNH:
+                Tiêu đề: Danh mục <TÊN DANH MỤC CAM>
+                Bên dưới: Lưới thẻ sản phẩm (mỗi thẻ là 1 loại acc chứa nhiều mã số)
+                ===================================================================== */}
+            {categories.length === 0 ? (
+              <p className="rounded-xl bg-white py-12 text-center text-slate-500 shadow-2xs">
+                {t("Chưa có danh mục nào.", "No categories available.")}
+              </p>
+            ) : (
+              <div className="space-y-9">
+                {categories.map((category) => {
+                  const categoryProducts = productsByCategory[category.name] || [];
+                  if (categoryProducts.length === 0) return null;
 
-              {categories.length === 0 ? (
-                <p className="rounded-xl border border-border bg-card py-12 text-center text-muted-foreground">
-                  {t("Chưa có danh mục nào.", "No categories available.")}
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {categories.map((category) => {
-                    const mainProduct = primaryProductByCategory[category.name];
-                    const codeItems = codeItemsByCategory[category.name] || [];
-                    const availableCount = codeItems.filter((i) => !i.isSold).length;
-                    const coverImage =
-                      category.image_url || mainProduct?.image_url || null;
+                  return (
+                    <section key={category.id} className="space-y-4">
+                      {/* Tiêu đề đúng chuẩn ảnh mẫu: Danh mục + TÊN DANH MỤC CAM IN HOA */}
+                      <h2 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl">
+                        <span>{t("Danh mục", "Category")} </span>
+                        <span className="uppercase text-[#EA580C]">{t(category.name)}</span>
+                      </h2>
 
-                    return (
-                      <div
-                        key={category.id}
-                        onClick={() => handleOpenCategory(category.slug)}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            handleOpenCategory(category.slug);
-                          }
-                        }}
-                        className="neon-card group cursor-pointer overflow-hidden rounded-2xl flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
-                            {coverImage ? (
-                              <img
-                                src={coverImage}
-                                alt={category.name}
-                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                              />
-                            ) : (
-                              <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-red-950 p-4 text-center">
-                                <Package className="h-9 w-9 text-amber-400" />
-                                <span className="mt-1.5 text-xs font-black uppercase text-white/90">
-                                  {category.name}
+                      {/* Lưới thẻ các loại acc trong danh mục */}
+                      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                        {categoryProducts.map((product) => {
+                          const codeList = codeItemsByProductId[product.id] || [];
+                          const availableCount = codeList.filter((i) => !i.isSold).length;
+                          const soldFromRows = codeList.filter((i) => i.isSold).length;
+                          const totalSold = Number(product.sold_count || 0) + soldFromRows;
+
+                          const originalPrice =
+                            product.original_price && product.original_price > product.price
+                              ? product.original_price
+                              : product.price * 2;
+                          const discountPercent = Math.max(
+                            5,
+                            Math.round(((originalPrice - product.price) / originalPrice) * 100)
+                          );
+
+                          const cardImage = product.image_url || category.image_url || null;
+
+                          return (
+                            <div
+                              key={product.id}
+                              onClick={() => handleOpenProductCodes(product.id)}
+                              role="button"
+                              tabIndex={0}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  handleOpenProductCodes(product.id);
+                                }
+                              }}
+                              className="group cursor-pointer overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)] ring-1 ring-slate-100 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(234,88,12,0.14)] hover:ring-orange-300"
+                            >
+                              {/* Khung ảnh sản phẩm bo góc + Badge giảm giá -50% */}
+                              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-slate-900">
+                                {cardImage ? (
+                                  <img
+                                    src={cardImage}
+                                    alt={product.name}
+                                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                  />
+                                ) : (
+                                  <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-red-950 p-3 text-center">
+                                    <Package className="h-8 w-8 text-amber-400" />
+                                    <span className="mt-1 line-clamp-1 text-xs font-black uppercase text-white/90">
+                                      {product.name}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {/* Badge -50% cam-đỏ góc trái trên */}
+                                <span className="absolute left-2 top-2 rounded-full bg-gradient-to-r from-[#FF512F] to-[#F97316] px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs">
+                                  -{discountPercent}%
                                 </span>
                               </div>
-                            )}
 
-                            <span className="btn-orange-red absolute right-2.5 top-2.5 rounded-md px-2 py-0.5 text-[10px] font-black uppercase shadow">
-                              {t("Tự động", "Auto")}
-                            </span>
-                          </div>
+                              {/* Nội dung bên dưới ảnh */}
+                              <div className="px-1 pt-2.5 pb-1">
+                                {/* 2 nhãn trạng thái: Còn X (xanh lá) & Đã múc Y (xanh dương) */}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
+                                    <Package className="h-3 w-3 shrink-0" />
+                                    <span>
+                                      {t("Còn", "Left")} {availableCount}
+                                    </span>
+                                  </span>
 
-                          <div className="space-y-2 p-4 text-center">
-                            <h3 className="line-clamp-1 text-sm font-black uppercase text-foreground group-hover:text-red-600 transition-colors sm:text-base">
-                              {t(category.name)}
-                            </h3>
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                                    <ShoppingCart className="h-3 w-3 shrink-0" />
+                                    <span>
+                                      {t("Đã múc", "Sold")} {totalSold.toLocaleString("en-US")}
+                                    </span>
+                                  </span>
+                                </div>
 
-                            {mainProduct && (
-                              <p className="line-clamp-1 text-xs font-semibold text-muted-foreground">
-                                {t(mainProduct.name)}
-                              </p>
-                            )}
+                                {/* Tên loại acc in hoa đậm */}
+                                <h3 className="mt-2 line-clamp-1 text-xs font-black uppercase text-slate-900 transition-colors group-hover:text-[#EA580C] sm:text-sm">
+                                  {t(product.name)}
+                                </h3>
 
-                            <div className="flex items-center justify-center gap-3 text-xs">
-                              <span className="text-muted-foreground">
-                                {t("Hiện có:", "Available:")}{" "}
-                                <strong className="text-orange-red font-black">
-                                  {availableCount} {t("mã số", "codes")}
-                                </strong>
-                              </span>
-                              <span className="text-border">|</span>
-                              <span className="text-muted-foreground">
-                                {t("Tổng:", "Total:")}{" "}
-                                <strong className="font-bold text-foreground">{codeItems.length}</strong>
-                              </span>
+                                {/* Giá bán đỏ + Giá gốc gạch ngang */}
+                                <div className="mt-3 flex items-baseline gap-2">
+                                  <span className="text-sm font-black text-[#DC2626] sm:text-base">
+                                    {formatVndComma(product.price)}
+                                  </span>
+                                  <span className="text-xs font-semibold text-slate-400 line-through">
+                                    {formatVndComma(originalPrice)}
+                                  </span>
+                                </div>
+                              </div>
                             </div>
-
-                            {mainProduct && mainProduct.price > 0 && (
-                              <p className="text-xs font-semibold text-muted-foreground">
-                                {t("Giá:", "Price:")}{" "}
-                                <span className="text-orange-red font-black">
-                                  {formatPrice(mainProduct.price)}
-                                </span>
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="px-4 pb-4">
-                          <button
-                            type="button"
-                            className="btn-orange-red inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-black uppercase tracking-wide"
-                          >
-                            <Eye className="h-4 w-4" />
-                            <span>{t("Xem danh sách mã acc", "View Account Codes")}</span>
-                          </button>
-                        </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
+                    </section>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
 
@@ -1154,22 +1168,22 @@ const Index = () => {
             onClick={() => setPreviewItem(null)}
           >
             <div
-              className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+              className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
+              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
                 <div className="flex items-center gap-2">
-                  <span className="btn-orange-red rounded px-2 py-0.5 font-mono text-xs font-black">
+                  <span className="btn-orange-red rounded-full px-2.5 py-0.5 font-mono text-xs font-black">
                     #{previewItem.code}
                   </span>
-                  <h3 className="text-sm font-black uppercase text-foreground">
+                  <h3 className="text-sm font-black uppercase text-slate-900">
                     {previewItem.title}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setPreviewItem(null)}
-                  className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1177,7 +1191,7 @@ const Index = () => {
 
               <div className="space-y-4 p-5">
                 {previewItem.imageUrl && (
-                  <div className="overflow-hidden rounded-xl border border-border bg-slate-950">
+                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-950">
                     <img
                       src={previewItem.imageUrl}
                       alt={previewItem.code}
@@ -1186,8 +1200,8 @@ const Index = () => {
                   </div>
                 )}
 
-                <div className="rounded-xl border border-border bg-background/80 p-3.5 text-xs leading-relaxed text-foreground">
-                  <p className="mb-1 font-extrabold uppercase text-muted-foreground">
+                <div className="rounded-xl bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-800 ring-1 ring-slate-200/70">
+                  <p className="mb-1 font-extrabold uppercase text-slate-500">
                     {t("Thông tin chi tiết tài khoản:", "Account Details:")}
                   </p>
                   <p className="whitespace-pre-line font-medium">
@@ -1195,11 +1209,11 @@ const Index = () => {
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-border pt-3">
+                <div className="flex items-center justify-between border-t border-slate-100 pt-3">
                   <div>
-                    <span className="text-xs text-muted-foreground">{t("Giá mã số này:", "Price:")}</span>
-                    <p className="text-orange-red text-xl font-black">
-                      {formatPrice(previewItem.price)}
+                    <span className="text-xs text-slate-500">{t("Giá mã số này:", "Price:")}</span>
+                    <p className="text-xl font-black text-[#DC2626]">
+                      {formatVndComma(previewItem.price)}
                     </p>
                   </div>
 
