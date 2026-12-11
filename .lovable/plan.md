@@ -1,6 +1,6 @@
 Yêu cầu rất lớn nên mình chia làm **6 đợt (PR)**, mỗi đợt làm độc lập, bạn duyệt từng đợt để tránh hỏng cùng lúc. Bạn xác nhận làm theo thứ tự nào (hoặc cho phép mình làm tuần tự tất cả).
 
-## Đợt 1 — Trang cá nhân + Đổi mật khẩu
+## Đợt 1 — Trang cá nhân + Đổi mật khẩu 
 - Redesign `/trang-ca-nhan` theo ảnh 8: card xanh bên trái (avatar, email, SĐT, trạng thái bảo mật, social icons) + 3 ô thống kê (Tổng nạp / Số dư sử dụng / Số dư hiện tại) + form Thông Tin Cá Nhân bên phải (Họ tên, Tên đăng nhập, SĐT, Email, Thời gian đăng ký, Đăng nhập gần đây).
 - Thêm trang `/doi-mat-khau` (ảnh 9): nhập MK hiện tại → MK mới → nhập lại. Validate bằng `signInWithPassword` trước khi `updateUser({password})`.
 - Schema: thêm cột `phone`, `full_name`, `last_sign_in_at` (đồng bộ từ `auth.users`) vào `profiles`.
