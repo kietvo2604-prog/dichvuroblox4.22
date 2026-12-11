@@ -47,6 +47,7 @@ type Product = {
   image_url: string | null;
   product_type?: string;
   account_availability?: string | null;
+  status?: string | null;
 };
 
 type RawAccountRow = {
@@ -76,6 +77,8 @@ type RecentPurchase = {
   productName: string;
   amount: number;
 };
+
+const normalizeKey = (val?: string | null): string => (val || "").trim().toLowerCase();
 
 const extractSettingText = (raw: unknown): string => {
   if (raw == null) return "";
@@ -212,7 +215,7 @@ const Index = () => {
   useEffect(() => {
     const fetchData = async () => {
       const [productResult, categoryResult, settingResult, recentResult, accountsResult] = await Promise.all([
-        supabase.from("products").select("*").eq("status", "active").order("price"),
+        supabase.from("products").select("*").order("price"),
         supabase
           .from("categories")
           .select("id, name, slug, image_url, sort_order")
@@ -228,7 +231,11 @@ const Index = () => {
           .select("id, product_id, account_code, preview_image, account_note, custom_price, status, is_sold"),
       ]);
 
-      setProducts((productResult.data as Product[]) || []);
+      const rawProducts = (productResult.data as Product[]) || [];
+      const visibleProducts = rawProducts.filter(
+        (p) => !p.status || p.status.toLowerCase() === "active"
+      );
+      setProducts(visibleProducts);
       setCategories((categoryResult.data as Category[]) || []);
 
       if (!accountsResult?.error && Array.isArray(accountsResult.data)) {
@@ -280,14 +287,17 @@ const Index = () => {
   const flashMinutes = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, "0");
   const flashSeconds = String(secondsLeft % 60).padStart(2, "0");
 
-  // Nhóm các sản phẩm (loại acc) theo từng Danh mục
-  const productsByCategory = useMemo(() => {
-    const grouped: Record<string, Product[]> = {};
-    products.forEach((product) => {
-      (grouped[product.category] ||= []).push(product);
+  // Nhóm sản phẩm theo từng Danh mục (khớp theo cả name, slug hoặc id)
+  const getProductsForCategory = (category: Category): Product[] => {
+    const nameKey = normalizeKey(category.name);
+    const slugKey = normalizeKey(category.slug);
+    const idKey = normalizeKey(category.id);
+
+    return products.filter((p) => {
+      const prodCat = normalizeKey(p.category);
+      return prodCat === nameKey || (slugKey && prodCat === slugKey) || (idKey && prodCat === idKey);
     });
-    return grouped;
-  }, [products]);
+  };
 
   // Nhóm các dòng tài khoản kho theo product_id
   const accountsByProductId = useMemo(() => {
@@ -298,7 +308,7 @@ const Index = () => {
     return grouped;
   }, [accountRows]);
 
-  // Xây dựng danh sách mã số acc (#MS-001, #MS-002...) cho từng Product
+  // Danh sách mã số acc (#MS-001, #MS-002...) cho từng Product
   const codeItemsByProductId = useMemo(() => {
     const result: Record<string, AccountCodeItem[]> = {};
 
@@ -346,7 +356,6 @@ const Index = () => {
     return source.slice(0, 5);
   }, [products]);
 
-  // Xác định loại acc (Product) đang mở xem danh sách mã số bên trong
   const activeProduct = useMemo(() => {
     if (activeProductId) {
       return products.find((p) => p.id === activeProductId) || null;
@@ -354,12 +363,12 @@ const Index = () => {
     if (activeCategorySlug) {
       const cat = categories.find((c) => c.slug === activeCategorySlug);
       if (cat) {
-        const list = productsByCategory[cat.name] || [];
+        const list = getProductsForCategory(cat);
         return list[0] || null;
       }
     }
     return null;
-  }, [activeProductId, activeCategorySlug, products, categories, productsByCategory]);
+  }, [activeProductId, activeCategorySlug, products, categories]);
 
   const filteredCodeItems = useMemo(() => {
     if (!activeProduct) return [];
@@ -1043,13 +1052,12 @@ const Index = () => {
                 ===================================================================== */}
             {categories.length === 0 ? (
               <p className="rounded-xl bg-white py-12 text-center text-slate-500 shadow-2xs">
-                {t("Chưa có danh mục nào.", "No categories available.")}
+                {t("Chưa có danh mục nào. Hãy thêm danh mục trong trang Admin.", "No categories available.")}
               </p>
             ) : (
               <div className="space-y-9">
                 {categories.map((category) => {
-                  const categoryProducts = productsByCategory[category.name] || [];
-                  if (categoryProducts.length === 0) return null;
+                  const categoryProducts = getProductsForCategory(category);
 
                   return (
                     <section key={category.id} className="space-y-4">
@@ -1059,100 +1067,139 @@ const Index = () => {
                         <span className="uppercase text-[#EA580C]">{t(category.name)}</span>
                       </h2>
 
-                      {/* Lưới thẻ các loại acc trong danh mục */}
-                      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                        {categoryProducts.map((product) => {
-                          const codeList = codeItemsByProductId[product.id] || [];
-                          const availableCount = codeList.filter((i) => !i.isSold).length;
-                          const soldFromRows = codeList.filter((i) => i.isSold).length;
-                          const totalSold = Number(product.sold_count || 0) + soldFromRows;
+                      {categoryProducts.length === 0 ? (
+                        /* Hiển thị thẻ đại diện khi danh mục mới tạo chưa gắn sản phẩm bên trong */
+                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                          <div className="overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)] ring-1 ring-slate-100">
+                            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-slate-900">
+                              {category.image_url ? (
+                                <img
+                                  src={category.image_url}
+                                  alt={category.name}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-red-950 p-3 text-center">
+                                  <Package className="h-8 w-8 text-amber-400" />
+                                  <span className="mt-1 line-clamp-1 text-xs font-black uppercase text-white/90">
+                                    {category.name}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
 
-                          const originalPrice =
-                            product.original_price && product.original_price > product.price
-                              ? product.original_price
-                              : product.price * 2;
-                          const discountPercent = Math.max(
-                            5,
-                            Math.round(((originalPrice - product.price) / originalPrice) * 100)
-                          );
-
-                          const cardImage = product.image_url || category.image_url || null;
-
-                          return (
-                            <div
-                              key={product.id}
-                              onClick={() => handleOpenProductCodes(product.id)}
-                              role="button"
-                              tabIndex={0}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault();
-                                  handleOpenProductCodes(product.id);
-                                }
-                              }}
-                              className="group cursor-pointer overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)] ring-1 ring-slate-100 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(234,88,12,0.14)] hover:ring-orange-300"
-                            >
-                              {/* Khung ảnh sản phẩm bo góc + Badge giảm giá -50% */}
-                              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-slate-900">
-                                {cardImage ? (
-                                  <img
-                                    src={cardImage}
-                                    alt={product.name}
-                                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                  />
-                                ) : (
-                                  <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-red-950 p-3 text-center">
-                                    <Package className="h-8 w-8 text-amber-400" />
-                                    <span className="mt-1 line-clamp-1 text-xs font-black uppercase text-white/90">
-                                      {product.name}
-                                    </span>
-                                  </div>
-                                )}
-
-                                {/* Badge -50% cam-đỏ góc trái trên */}
-                                <span className="absolute left-2 top-2 rounded-full bg-gradient-to-r from-[#FF512F] to-[#F97316] px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs">
-                                  -{discountPercent}%
+                            <div className="px-1 pt-2.5 pb-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
+                                  <Package className="h-3 w-3 shrink-0" />
+                                  <span>{t("Còn 0", "Left 0")}</span>
+                                </span>
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                                  <ShoppingCart className="h-3 w-3 shrink-0" />
+                                  <span>{t("Đã múc 0", "Sold 0")}</span>
                                 </span>
                               </div>
 
-                              {/* Nội dung bên dưới ảnh */}
-                              <div className="px-1 pt-2.5 pb-1">
-                                {/* 2 nhãn trạng thái: Còn X (xanh lá) & Đã múc Y (xanh dương) */}
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
-                                    <Package className="h-3 w-3 shrink-0" />
-                                    <span>
-                                      {t("Còn", "Left")} {availableCount}
-                                    </span>
-                                  </span>
+                              <h3 className="mt-2 line-clamp-1 text-xs font-black uppercase text-slate-900 sm:text-sm">
+                                {t(category.name)}
+                              </h3>
 
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
-                                    <ShoppingCart className="h-3 w-3 shrink-0" />
-                                    <span>
-                                      {t("Đã múc", "Sold")} {totalSold.toLocaleString("en-US")}
-                                    </span>
+                              <p className="mt-2 text-xs font-semibold text-slate-400">
+                                {t("Đang cập nhật sản phẩm...", "Updating products...")}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        /* Lưới thẻ các loại acc trong danh mục */
+                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                          {categoryProducts.map((product) => {
+                            const codeList = codeItemsByProductId[product.id] || [];
+                            const availableCount = codeList.filter((i) => !i.isSold).length;
+                            const soldFromRows = codeList.filter((i) => i.isSold).length;
+                            const totalSold = Number(product.sold_count || 0) + soldFromRows;
+
+                            const originalPrice =
+                              product.original_price && product.original_price > product.price
+                                ? product.original_price
+                                : product.price * 2;
+                            const discountPercent = Math.max(
+                              5,
+                              Math.round(((originalPrice - product.price) / originalPrice) * 100)
+                            );
+
+                            const cardImage = product.image_url || category.image_url || null;
+
+                            return (
+                              <div
+                                key={product.id}
+                                onClick={() => handleOpenProductCodes(product.id)}
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    handleOpenProductCodes(product.id);
+                                  }
+                                }}
+                                className="group cursor-pointer overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)] ring-1 ring-slate-100 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(234,88,12,0.14)] hover:ring-orange-300"
+                              >
+                                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-slate-900">
+                                  {cardImage ? (
+                                    <img
+                                      src={cardImage}
+                                      alt={product.name}
+                                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                    />
+                                  ) : (
+                                    <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-red-950 p-3 text-center">
+                                      <Package className="h-8 w-8 text-amber-400" />
+                                      <span className="mt-1 line-clamp-1 text-xs font-black uppercase text-white/90">
+                                        {product.name}
+                                      </span>
+                                    </div>
+                                  )}
+
+                                  <span className="absolute left-2 top-2 rounded-full bg-gradient-to-r from-[#FF512F] to-[#F97316] px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs">
+                                    -{discountPercent}%
                                   </span>
                                 </div>
 
-                                {/* Tên loại acc in hoa đậm */}
-                                <h3 className="mt-2 line-clamp-1 text-xs font-black uppercase text-slate-900 transition-colors group-hover:text-[#EA580C] sm:text-sm">
-                                  {t(product.name)}
-                                </h3>
+                                <div className="px-1 pt-2.5 pb-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
+                                      <Package className="h-3 w-3 shrink-0" />
+                                      <span>
+                                        {t("Còn", "Left")} {availableCount}
+                                      </span>
+                                    </span>
 
-                                {/* Giá bán đỏ + Giá gốc gạch ngang */}
-                                <div className="mt-3 flex items-baseline gap-2">
-                                  <span className="text-sm font-black text-[#DC2626] sm:text-base">
-                                    {formatVndComma(product.price)}
-                                  </span>
-                                  <span className="text-xs font-semibold text-slate-400 line-through">
-                                    {formatVndComma(originalPrice)}
-                                  </span>
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                                      <ShoppingCart className="h-3 w-3 shrink-0" />
+                                      <span>
+                                        {t("Đã múc", "Sold")} {totalSold.toLocaleString("en-US")}
+                                      </span>
+                                    </span>
+                                  </div>
+
+                                  <h3 className="mt-2 line-clamp-1 text-xs font-black uppercase text-slate-900 transition-colors group-hover:text-[#EA580C] sm:text-sm">
+                                    {t(product.name)}
+                                  </h3>
+
+                                  <div className="mt-3 flex items-baseline gap-2">
+                                    <span className="text-sm font-black text-[#DC2626] sm:text-base">
+                                      {formatVndComma(product.price)}
+                                    </span>
+                                    <span className="text-xs font-semibold text-slate-400 line-through">
+                                      {formatVndComma(originalPrice)}
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </section>
                   );
                 })}
