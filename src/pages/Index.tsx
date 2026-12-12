@@ -14,7 +14,8 @@ import {
   History,
   ShieldCheck,
   X,
-  PackageX,
+  Package,
+  Home,
   Sparkles,
   CreditCard,
   Copy,
@@ -147,6 +148,16 @@ const BANK_INFO = {
   accountHolder: "VO ANH KIET",
 };
 
+// Tạo mã #DVR + 5 số cố định theo từng sản phẩm
+function getDvrCode(id: string): string {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i)) % 90000;
+  }
+  const fiveDigits = Math.abs(hash) + 10000;
+  return `#DVR${fiveDigits}`;
+}
+
 export default function Index() {
   const navigate = useNavigate();
 
@@ -166,13 +177,13 @@ export default function Index() {
   const [recentPurchases, setRecentPurchases] = useState<RecentPurchase[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Hệ thống 3 Modal Nạp Tiền (method: Ảnh 1 | card: Ảnh 2 | bank: Ảnh 3)
+  // Hệ thống 3 Modal Nạp Tiền
   const [topupModalStep, setTopupModalStep] = useState<
     "none" | "method" | "card" | "bank"
   >("none");
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  // Nạp thẻ state (dùng chung cho cả Hero & Modal Ảnh 2)
+  // Nạp thẻ state
   const [selectedCardId, setSelectedCardId] = useState("viettel");
   const [cardAmount, setCardAmount] = useState("");
   const [cardPin, setCardPin] = useState("");
@@ -289,6 +300,11 @@ export default function Index() {
     }
   };
 
+  const handleSelectCategory = (catId: string) => {
+    setSelectedCategory(catId);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     setShowUserMenu(false);
@@ -302,7 +318,6 @@ export default function Index() {
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  // Nội dung chuyển khoản SePay tự động của user hiện tại
   const sepayContent = useMemo(() => {
     return profile?.transfer_code || profile?.recharge_code || "VAK000";
   }, [profile]);
@@ -313,7 +328,6 @@ export default function Index() {
     }&amount=&des=${encodeURIComponent(sepayContent)}`;
   }, [sepayContent]);
 
-  // Gửi thẻ cào (lưu topup_requests + gọi Edge Function charge-card như TopUp.tsx)
   const handleCardDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
@@ -413,7 +427,6 @@ export default function Index() {
     setPurchaseResult(null);
   };
 
-  // Thanh toán qua RPC purchase_product_batch hoặc purchase_boost
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeProduct) return;
@@ -496,19 +509,28 @@ export default function Index() {
   const formatMoney = (val: number | null | undefined) =>
     `${(val ?? 0).toLocaleString("vi-VN")}đ`;
 
-  const saleProducts = products.slice(0, 5);
+  const saleProducts = products
+    .filter((p) => p.product_type === "boost" || p.stock > 0 || p.account_availability === "pre_order")
+    .slice(0, 5);
 
   const selectedCategoryObj = categories.find((c) => c.id === selectedCategory);
-  const filteredProducts =
-    selectedCategory === "all" || !selectedCategoryObj
-      ? products
-      : products.filter((p) => {
-          const prodCat = (p.category || "").trim().toLowerCase();
-          return (
-            prodCat === selectedCategoryObj.name.trim().toLowerCase() ||
-            prodCat === selectedCategoryObj.slug.trim().toLowerCase()
-          );
-        });
+
+  // Lọc sản phẩm thuộc danh mục đang chọn và còn hàng (hoặc cày thuê / đặt trước)
+  const categoryProducts = useMemo(() => {
+    if (selectedCategory === "all" || !selectedCategoryObj) return [];
+    const targetName = selectedCategoryObj.name.trim().toLowerCase();
+    const targetSlug = selectedCategoryObj.slug.trim().toLowerCase();
+
+    return products.filter((p) => {
+      const prodCat = (p.category || "").trim().toLowerCase();
+      const matchCat = prodCat === targetName || prodCat === targetSlug;
+      const isAvailable =
+        p.product_type === "boost" ||
+        p.account_availability === "pre_order" ||
+        p.stock > 0;
+      return matchCat && isAvailable;
+    });
+  }, [products, selectedCategory, selectedCategoryObj]);
 
   const heroBannerImg =
     shopSettings.hero_banner ||
@@ -519,7 +541,7 @@ export default function Index() {
     <div
       className={`min-h-screen transition-colors duration-200 ${
         darkMode ? "bg-slate-950 text-slate-100" : "bg-[#F8F9FA] text-slate-800"
-      } font-sans antialiased pb-14`}
+      } font-sans antialiased pb-16`}
     >
       {/* 1. HEADER TINH GỌN */}
       <header
@@ -533,7 +555,7 @@ export default function Index() {
           {/* Logo thương hiệu dichvuroblox4.store bên trái */}
           <Link
             to="/"
-            onClick={() => setSelectedCategory("all")}
+            onClick={() => handleSelectCategory("all")}
             className="flex items-center gap-2.5 group"
           >
             <div className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FF512F] via-[#F97316] to-[#E11D48] shadow-md shadow-orange-500/20 flex items-center gap-1.5 border border-amber-300/60">
@@ -544,7 +566,7 @@ export default function Index() {
             </div>
           </Link>
 
-          {/* Cụm Nạp tiền (Chỉ mở khi Click) + Darkmode + User bên phải */}
+          {/* Cụm Nạp tiền (Chỉ mở khi bấm chuột) + Darkmode + User bên phải */}
           <div className="flex items-center gap-2.5 sm:gap-3">
             <button
               type="button"
@@ -691,323 +713,451 @@ export default function Index() {
         </div>
       </header>
 
-      {/* 2. HERO SECTION 2 CỘT (BANNER TRÁI + KHUNG NẠP THẺ PHẢI) */}
-      <main className="max-w-7xl mx-auto px-4 pt-5 space-y-5">
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          {/* Cột trái: Banner lớn bo góc */}
-          <div className="lg:col-span-8 flex flex-col">
-            <div
-              className={`rounded-2xl overflow-hidden shadow-sm border flex-1 flex flex-col ${
-                darkMode
-                  ? "bg-slate-900 border-slate-800"
-                  : "bg-white border-slate-100"
-              }`}
+      {/* ===================================================================== */}
+      {/* NẾU ĐANG BẤM VÀO 1 DANH MỤC -> HIỂN THỊ GIAO DIỆN DANH MỤC (ẢNH 1 & 2) */}
+      {/* ===================================================================== */}
+      {selectedCategory !== "all" && selectedCategoryObj ? (
+        <main className="max-w-7xl mx-auto px-4 pt-6 space-y-6">
+          {/* Thanh tiêu đề Danh Mục: Trái "DANH MỤC" | Phải Tên Danh Mục màu đỏ */}
+          <div className="flex items-center justify-between gap-4">
+            <button
+              type="button"
+              onClick={() => handleSelectCategory("all")}
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold uppercase tracking-wide hover:text-[#EA580C] transition cursor-pointer"
             >
-              <div className="relative w-full h-[230px] sm:h-[300px] lg:h-[325px] overflow-hidden bg-gradient-to-br from-rose-500 via-orange-500 to-amber-400">
-                <img
-                  src={heroBannerImg}
-                  alt="dichvuroblox4.store Banner"
-                  className="w-full h-full object-cover object-center"
+              <ArrowLeft className="w-4 h-4" />
+              <span>DANH MỤC</span>
+            </button>
+
+            <h1 className="text-sm sm:text-lg font-black uppercase tracking-tight text-[#DC2626] text-right">
+              {selectedCategoryObj.name}
+            </h1>
+          </div>
+
+          {/* Kiểm tra danh mục có sản phẩm đang có hàng hay không */}
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-5">
+              {[...Array(8)].map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-64 rounded-2xl bg-white dark:bg-slate-900 animate-pulse border border-slate-100 dark:border-slate-800"
                 />
-                {!shopSettings.hero_banner && !shopSettings.banner_url && (
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent flex flex-col items-center justify-center text-center p-4">
-                    <span className="px-3 py-1 rounded-full bg-amber-400/95 text-red-900 font-extrabold text-[11px] sm:text-xs uppercase tracking-wider shadow mb-2">
-                      SHOP ROBLOX - UY TÍN SỐ 1 VN
-                    </span>
-                    <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white drop-shadow-[0_4px_12px_rgba(220,38,38,0.85)]">
-                      DICHVUROBLOX4.STORE
-                    </h1>
-                    <p className="text-xs sm:text-sm text-orange-100 font-medium mt-2 max-w-md">
-                      {shopSettings.shop_description ||
-                        "Hệ thống bán Acc Roblox & Cày Thuê tự động 24/7 - Bảo hành uy tín"}
-                    </p>
-                  </div>
-                )}
-              </div>
-              <div
-                className={`h-9 px-4 flex items-center justify-between text-xs ${
-                  darkMode
-                    ? "bg-slate-900 text-slate-400"
-                    : "bg-white text-slate-500"
-                }`}
-              >
-                <span className="font-semibold text-[#EA580C] flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4" />
-                  Giao dịch tự động 24/7 • Bảo hành 100%
-                </span>
-                <span className="hidden sm:inline text-slate-400 font-medium">
-                  dichvuroblox4.store
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Cột phải: Khung Nạp Thẻ Cào & Chuyển Khoản */}
-          <div className="lg:col-span-4">
-            <div
-              className={`h-full rounded-2xl p-4 sm:p-5 shadow-sm border flex flex-col justify-between ${
-                darkMode
-                  ? "bg-slate-900 border-slate-800"
-                  : "bg-white border-slate-100"
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wide">
-                    NẠP THẺ CÀO
-                  </h2>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-[11px] font-semibold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    Tự động 1-3 phút
-                  </span>
-                </div>
-
-                {/* Chọn nhà mạng */}
-                <div className="grid grid-cols-5 gap-1.5 mb-3">
-                  {CARD_TYPES.map((item) => {
-                    const active = selectedCardId === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setSelectedCardId(item.id)}
-                        className={`py-2 px-1 rounded-lg border text-[11px] font-extrabold transition flex items-center justify-center ${
-                          active
-                            ? "border-[#FF512F] bg-orange-50/70 shadow-sm ring-1 ring-[#FF512F]/40"
-                            : darkMode
-                            ? "border-slate-700 bg-slate-800 hover:border-slate-600"
-                            : "border-slate-200 bg-white hover:border-orange-200"
-                        } ${item.color}`}
-                      >
-                        {item.name}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Form nhập thẻ */}
-                <form onSubmit={handleCardDeposit} className="space-y-2.5">
-                  <div className="relative">
-                    <select
-                      value={cardAmount}
-                      onChange={(e) => setCardAmount(e.target.value)}
-                      className={`w-full appearance-none rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm font-medium focus:outline-none focus:border-[#FF512F] ${
-                        darkMode
-                          ? "bg-slate-800 border-slate-700 text-slate-100"
-                          : "bg-white border-slate-200 text-slate-700"
-                      }`}
-                    >
-                      <option value="">Chọn mệnh giá (sai mất thẻ)</option>
-                      {CARD_AMOUNTS.map((amt) => (
-                        <option key={amt} value={amt}>
-                          {amt.toLocaleString("vi-VN")}đ (Nhận{" "}
-                          {Math.floor(amt * 0.8).toLocaleString("vi-VN")}đ)
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      placeholder="Mã thẻ"
-                      value={cardPin}
-                      onChange={(e) => setCardPin(e.target.value)}
-                      className={`w-full rounded-xl border px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-[#FF512F] ${
-                        darkMode
-                          ? "bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500"
-                          : "bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400"
-                      }`}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Số seri"
-                      value={cardSerial}
-                      onChange={(e) => setCardSerial(e.target.value)}
-                      className={`w-full rounded-xl border px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-[#FF512F] ${
-                        darkMode
-                          ? "bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500"
-                          : "bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400"
-                      }`}
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submittingCard}
-                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] hover:opacity-95 text-white font-bold text-xs sm:text-sm shadow-sm shadow-orange-500/20 transition active:scale-[0.99] disabled:opacity-60"
-                  >
-                    {submittingCard ? "Đang gửi thẻ..." : "Nạp thẻ ngay"}
-                  </button>
-                </form>
-              </div>
-
-              {/* Khu vực Chuyển Khoản -> Bấm mở thẳng Modal Ảnh 3 */}
-              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wide">
-                    CHUYỂN KHOẢN
-                  </span>
-                  <span className="text-[11px] text-slate-400">
-                    Cộng tiền tự động
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setTopupModalStep("bank")}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border transition cursor-pointer ${
-                    darkMode
-                      ? "border-slate-800 bg-slate-800/70 hover:border-orange-500/40"
-                      : "border-slate-100 bg-slate-50/70 hover:border-orange-200 hover:bg-orange-50/40"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="px-2 py-0.5 rounded bg-blue-600 text-white font-black text-[11px] tracking-tight">
-                      MB
-                    </span>
-                    <span className="text-xs font-bold">
-                      Ngân Hàng MB Bank
-                    </span>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 3. THANH CHẠY GIAO DỊCH MỚI */}
-        <section
-          className={`rounded-xl border px-3.5 py-2 shadow-sm flex items-center gap-3 overflow-hidden ${
-            darkMode
-              ? "bg-slate-900 border-slate-800"
-              : "bg-white border-slate-100"
-          }`}
-        >
-          <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-[11px] font-extrabold uppercase">
-            <Sparkles className="w-3 h-3" />
-            Giao dịch mới
-          </span>
-
-          <div className="overflow-hidden whitespace-nowrap flex-1 text-xs">
-            <div className="inline-flex items-center gap-8 animate-marquee">
-              {(recentPurchases.length > 0
-                ? recentPurchases
-                : [
-                    {
-                      display_name: "Kiet***",
-                      product_name: "Acc #MS-001 Tộc V4 Full Gear",
-                      product_category: "Blox Fruits",
-                      price: 200000,
-                      created_at: "",
-                      avatar_url: null,
-                    },
-                    {
-                      display_name: "Hoang***",
-                      product_name: "Acc #MS-002 100% Trái Lôi",
-                      product_category: "Blox Fruits",
-                      price: 50000,
-                      created_at: "",
-                      avatar_url: null,
-                    },
-                  ]
-              ).map((item, idx) => (
-                <span key={idx} className="inline-flex items-center gap-1.5">
-                  <strong className="text-[#EA580C]">
-                    {item.display_name || "Khách hàng"}
-                  </strong>
-                  <span className="text-slate-500">vừa mua</span>
-                  <strong className="font-semibold">{item.product_name}</strong>
-                  <span className="text-[#DC2626] font-bold">
-                    ({formatMoney(item.price)})
-                  </span>
-                </span>
               ))}
             </div>
-          </div>
-        </section>
+          ) : categoryProducts.length > 0 ? (
+            /* ẢNH 1: DANH MỤC CÓ HÀNG -> HIỆN LƯỚI SẢN PHẨM KÈM MÃ #DVRxxxxx */
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-5">
+              {categoryProducts.map((product) => {
+                const isBoost = product.product_type === "boost";
+                const dvrCode = getDvrCode(product.id);
 
-        {/* 4. BANNER SĂN SALE GIẢM GIÁ NHA ANH EM + SẢN PHẨM SALE */}
-        <section className="rounded-2xl overflow-hidden shadow-sm border border-pink-100 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <div className="relative bg-gradient-to-r from-[#FBBF24] via-[#F97316] to-[#EC4899] px-5 py-4 overflow-hidden">
-            <div className="absolute right-0 top-0 bottom-0 w-1/2 bg-gradient-to-l from-[#E11D48]/80 to-transparent skew-x-[-20deg] translate-x-10 pointer-events-none" />
-
-            <div className="relative z-10">
-              <div className="flex items-center gap-2 text-white font-extrabold italic text-base sm:text-xl drop-shadow-sm mb-3">
-                <Flame className="w-5 h-5 text-yellow-200 fill-yellow-200 shrink-0" />
-                <span>Săn Sale Giảm Giá Nha Anh Em</span>
-              </div>
-
-              <div className="inline-flex flex-col items-center justify-center bg-white rounded-xl px-6 py-2 shadow-md">
-                <span className="text-[#DC2626] font-black text-base sm:text-lg tracking-tight leading-tight">
-                  00:00 - 23:59
-                </span>
-                <span className="text-slate-600 text-[11px] font-semibold">
-                  Đang diễn ra
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-4">
-            {loading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
-                {[...Array(5)].map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-56 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse"
-                  />
-                ))}
-              </div>
-            ) : saleProducts.length === 0 ? (
-              <div className="py-8 text-center text-sm text-slate-400">
-                Hiện chưa có sản phẩm khuyến mãi nào.
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
-                {saleProducts.map((product) => (
+                return (
                   <div
                     key={product.id}
                     onClick={() => openProductModal(product)}
-                    className={`group cursor-pointer rounded-xl border-2 border-[#F43F5E]/80 hover:border-[#FF512F] overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-lg ${
-                      darkMode ? "bg-slate-900" : "bg-white"
+                    className={`group cursor-pointer rounded-2xl overflow-hidden border transition-all duration-200 hover:-translate-y-1 hover:border-[#FF512F] hover:shadow-lg ${
+                      darkMode
+                        ? "bg-slate-900 border-slate-800"
+                        : "bg-white border-slate-200/80 shadow-xs"
                     }`}
                   >
-                    <div className="relative aspect-square overflow-hidden bg-slate-100">
+                    {/* Ảnh sản phẩm + Mã số #DVR + 5 số ở góc trên bên trái */}
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
                       <img
                         src={
                           product.image_url ||
+                          selectedCategoryObj.image_url ||
                           "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=600&auto=format&fit=crop"
                         }
                         alt={product.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-[#DC2626] text-white text-[10px] font-black shadow">
-                        {product.product_type === "boost"
-                          ? "Cày thuê"
-                          : `Còn ${product.stock}`}
+                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-slate-900/85 text-white text-[11px] font-extrabold tracking-wide shadow">
+                        {dvrCode}
                       </span>
                     </div>
-                    <div className="p-2.5">
-                      <p className="text-xs font-bold line-clamp-1 mb-1 group-hover:text-[#EA580C] transition">
+
+                    {/* Thông tin tên, giá đỏ & nút Múc bằng ngay full chiều ngang */}
+                    <div className="p-3.5 space-y-2">
+                      <h2 className="text-xs font-extrabold uppercase tracking-tight line-clamp-1 group-hover:text-[#EA580C] transition">
                         {product.name}
+                      </h2>
+
+                      <p className="text-base font-black text-[#DC2626]">
+                        {formatMoney(product.price)}
                       </p>
-                      <span className="text-xs sm:text-sm font-extrabold text-[#DC2626]">
-                        Giá Bán: {formatMoney(product.price)}
-                      </span>
+
+                      <button
+                        type="button"
+                        className="w-full py-2 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] hover:opacity-95 text-white text-xs sm:text-sm font-extrabold shadow-xs transition cursor-pointer"
+                      >
+                        {isBoost ? "Đặt ngay" : "Múc bằng ngay"}
+                      </button>
                     </div>
                   </div>
+                );
+              })}
+            </div>
+          ) : (
+            /* ẢNH 2: DANH MỤC KHÔNG CÓ HÀNG -> HIỆN HỘP THÔNG BÁO ĐANG HẾT HÀNG */
+            <div className="py-10 flex items-center justify-center">
+              <div
+                className={`w-full max-w-md rounded-3xl border p-8 sm:p-10 text-center shadow-sm ${
+                  darkMode
+                    ? "bg-slate-900 border-slate-800"
+                    : "bg-white border-slate-100"
+                }`}
+              >
+                <div className="w-16 h-16 rounded-full bg-[#FFF1EE] dark:bg-red-950/40 text-[#EF4444] mx-auto flex items-center justify-center">
+                  <Package className="w-8 h-8 stroke-[2]" />
+                </div>
+
+                <h2 className="text-lg sm:text-xl font-extrabold mt-4">
+                  Đang hết hàng
+                </h2>
+
+                <p className="text-xs sm:text-sm text-slate-500 mt-2 leading-relaxed max-w-xs mx-auto">
+                  Danh mục này tạm thời hết tài khoản. Shop đang cập nhật thêm,
+                  bạn quay lại sau nhé!
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectCategory("all")}
+                  className="inline-flex items-center justify-center gap-2 mt-6 px-6 py-2.5 rounded-full bg-gradient-to-r from-[#FF512F] to-[#F97316] hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-md shadow-orange-500/25 transition active:scale-95 cursor-pointer"
+                >
+                  <Home className="w-4 h-4" />
+                  <span>Xem danh mục khác</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </main>
+      ) : (
+        /* =================================================================== */
+        /* TRANG CHỦ CHÍNH (KHÔNG HIỆN TẤT CẢ SẢN PHẨM TRÀN Ở DƯỚI DANH MỤC)   */
+        /* =================================================================== */
+        <main className="max-w-7xl mx-auto px-4 pt-5 space-y-5">
+          {/* 2. HERO SECTION 2 CỘT (BANNER TRÁI + KHUNG NẠP THẺ PHẢI) */}
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            {/* Cột trái: Banner lớn bo góc */}
+            <div className="lg:col-span-8 flex flex-col">
+              <div
+                className={`rounded-2xl overflow-hidden shadow-sm border flex-1 flex flex-col ${
+                  darkMode
+                    ? "bg-slate-900 border-slate-800"
+                    : "bg-white border-slate-100"
+                }`}
+              >
+                <div className="relative w-full h-[230px] sm:h-[300px] lg:h-[325px] overflow-hidden bg-gradient-to-br from-rose-500 via-orange-500 to-amber-400">
+                  <img
+                    src={heroBannerImg}
+                    alt="dichvuroblox4.store Banner"
+                    className="w-full h-full object-cover object-center"
+                  />
+                  {!shopSettings.hero_banner && !shopSettings.banner_url && (
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent flex flex-col items-center justify-center text-center p-4">
+                      <span className="px-3 py-1 rounded-full bg-amber-400/95 text-red-900 font-extrabold text-[11px] sm:text-xs uppercase tracking-wider shadow mb-2">
+                        SHOP ROBLOX - UY TÍN SỐ 1 VN
+                      </span>
+                      <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white drop-shadow-[0_4px_12px_rgba(220,38,38,0.85)]">
+                        DICHVUROBLOX4.STORE
+                      </h1>
+                      <p className="text-xs sm:text-sm text-orange-100 font-medium mt-2 max-w-md">
+                        {shopSettings.shop_description ||
+                          "Hệ thống bán Acc Roblox & Cày Thuê tự động 24/7 - Bảo hành uy tín"}
+                      </p>
+                    </div>
+                  )}
+                </div>
+                <div
+                  className={`h-9 px-4 flex items-center justify-between text-xs ${
+                    darkMode
+                      ? "bg-slate-900 text-slate-400"
+                      : "bg-white text-slate-500"
+                  }`}
+                >
+                  <span className="font-semibold text-[#EA580C] flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4" />
+                    Giao dịch tự động 24/7 • Bảo hành 100%
+                  </span>
+                  <span className="hidden sm:inline text-slate-400 font-medium">
+                    dichvuroblox4.store
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Cột phải: Khung Nạp Thẻ Cào & Chuyển Khoản */}
+            <div className="lg:col-span-4">
+              <div
+                className={`h-full rounded-2xl p-4 sm:p-5 shadow-sm border flex flex-col justify-between ${
+                  darkMode
+                    ? "bg-slate-900 border-slate-800"
+                    : "bg-white border-slate-100"
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wide">
+                      NẠP THẺ CÀO
+                    </h2>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-[11px] font-semibold">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      Tự động 1-3 phút
+                    </span>
+                  </div>
+
+                  {/* Chọn nhà mạng */}
+                  <div className="grid grid-cols-5 gap-1.5 mb-3">
+                    {CARD_TYPES.map((item) => {
+                      const active = selectedCardId === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setSelectedCardId(item.id)}
+                          className={`py-2 px-1 rounded-lg border text-[11px] font-extrabold transition flex items-center justify-center ${
+                            active
+                              ? "border-[#FF512F] bg-orange-50/70 shadow-sm ring-1 ring-[#FF512F]/40"
+                              : darkMode
+                              ? "border-slate-700 bg-slate-800 hover:border-slate-600"
+                              : "border-slate-200 bg-white hover:border-orange-200"
+                          } ${item.color}`}
+                        >
+                          {item.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Form nhập thẻ */}
+                  <form onSubmit={handleCardDeposit} className="space-y-2.5">
+                    <div className="relative">
+                      <select
+                        value={cardAmount}
+                        onChange={(e) => setCardAmount(e.target.value)}
+                        className={`w-full appearance-none rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm font-medium focus:outline-none focus:border-[#FF512F] ${
+                          darkMode
+                            ? "bg-slate-800 border-slate-700 text-slate-100"
+                            : "bg-white border-slate-200 text-slate-700"
+                        }`}
+                      >
+                        <option value="">Chọn mệnh giá (sai mất thẻ)</option>
+                        {CARD_AMOUNTS.map((amt) => (
+                          <option key={amt} value={amt}>
+                            {amt.toLocaleString("vi-VN")}đ (Nhận{" "}
+                            {Math.floor(amt * 0.8).toLocaleString("vi-VN")}đ)
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Mã thẻ"
+                        value={cardPin}
+                        onChange={(e) => setCardPin(e.target.value)}
+                        className={`w-full rounded-xl border px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-[#FF512F] ${
+                          darkMode
+                            ? "bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500"
+                            : "bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400"
+                        }`}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Số seri"
+                        value={cardSerial}
+                        onChange={(e) => setCardSerial(e.target.value)}
+                        className={`w-full rounded-xl border px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-[#FF512F] ${
+                          darkMode
+                            ? "bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500"
+                            : "bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400"
+                        }`}
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={submittingCard}
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] hover:opacity-95 text-white font-bold text-xs sm:text-sm shadow-sm shadow-orange-500/20 transition active:scale-[0.99] disabled:opacity-60"
+                    >
+                      {submittingCard ? "Đang gửi thẻ..." : "Nạp thẻ ngay"}
+                    </button>
+                  </form>
+                </div>
+
+                {/* Khu vực Chuyển Khoản -> Bấm mở thẳng Modal Bank */}
+                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wide">
+                      CHUYỂN KHOẢN
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      Cộng tiền tự động
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setTopupModalStep("bank")}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border transition cursor-pointer ${
+                      darkMode
+                        ? "border-slate-800 bg-slate-800/70 hover:border-orange-500/40"
+                        : "border-slate-100 bg-slate-50/70 hover:border-orange-200 hover:bg-orange-50/40"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="px-2 py-0.5 rounded bg-blue-600 text-white font-black text-[11px] tracking-tight">
+                        MB
+                      </span>
+                      <span className="text-xs font-bold">
+                        Ngân Hàng MB Bank
+                      </span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. THANH CHẠY GIAO DỊCH MỚI */}
+          <section
+            className={`rounded-xl border px-3.5 py-2 shadow-sm flex items-center gap-3 overflow-hidden ${
+              darkMode
+                ? "bg-slate-900 border-slate-800"
+                : "bg-white border-slate-100"
+            }`}
+          >
+            <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-[11px] font-extrabold uppercase">
+              <Sparkles className="w-3 h-3" />
+              Giao dịch mới
+            </span>
+
+            <div className="overflow-hidden whitespace-nowrap flex-1 text-xs">
+              <div className="inline-flex items-center gap-8 animate-marquee">
+                {(recentPurchases.length > 0
+                  ? recentPurchases
+                  : [
+                      {
+                        display_name: "Kiet***",
+                        product_name: "Acc #DVR82903 Tộc V4 Full Gear",
+                        product_category: "Blox Fruits",
+                        price: 200000,
+                        created_at: "",
+                        avatar_url: null,
+                      },
+                      {
+                        display_name: "Hoang***",
+                        product_name: "Acc #DVR82905 100% Trái Lôi",
+                        product_category: "Blox Fruits",
+                        price: 50000,
+                        created_at: "",
+                        avatar_url: null,
+                      },
+                    ]
+                ).map((item, idx) => (
+                  <span key={idx} className="inline-flex items-center gap-1.5">
+                    <strong className="text-[#EA580C]">
+                      {item.display_name || "Khách hàng"}
+                    </strong>
+                    <span className="text-slate-500">vừa mua</span>
+                    <strong className="font-semibold">
+                      {item.product_name}
+                    </strong>
+                    <span className="text-[#DC2626] font-bold">
+                      ({formatMoney(item.price)})
+                    </span>
+                  </span>
                 ))}
               </div>
-            )}
-          </div>
-        </section>
+            </div>
+          </section>
 
-        {/* 5. DANH MỤC GAME & DỊCH VỤ (Hiệu ứng nổi + viền sáng nhấp nháy Đỏ -> Cam nhạt khi hover) */}
-        <section className="space-y-3 pt-2">
-          <div className="flex items-center justify-between flex-wrap gap-2">
+          {/* 4. BANNER SĂN SALE GIẢM GIÁ NHA ANH EM + SẢN PHẨM SALE */}
+          <section className="rounded-2xl overflow-hidden shadow-sm border border-pink-100 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <div className="relative bg-gradient-to-r from-[#FBBF24] via-[#F97316] to-[#EC4899] px-5 py-4 overflow-hidden">
+              <div className="absolute right-0 top-0 bottom-0 w-1/2 bg-gradient-to-l from-[#E11D48]/80 to-transparent skew-x-[-20deg] translate-x-10 pointer-events-none" />
+
+              <div className="relative z-10">
+                <div className="flex items-center gap-2 text-white font-extrabold italic text-base sm:text-xl drop-shadow-sm mb-3">
+                  <Flame className="w-5 h-5 text-yellow-200 fill-yellow-200 shrink-0" />
+                  <span>Săn Sale Giảm Giá Nha Anh Em</span>
+                </div>
+
+                <div className="inline-flex flex-col items-center justify-center bg-white rounded-xl px-6 py-2 shadow-md">
+                  <span className="text-[#DC2626] font-black text-base sm:text-lg tracking-tight leading-tight">
+                    00:00 - 23:59
+                  </span>
+                  <span className="text-slate-600 text-[11px] font-semibold">
+                    Đang diễn ra
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4">
+              {loading ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
+                  {[...Array(5)].map((_, i) => (
+                    <div
+                      key={i}
+                      className="h-56 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : saleProducts.length === 0 ? (
+                <div className="py-8 text-center text-sm text-slate-400">
+                  Hiện chưa có sản phẩm khuyến mãi nào.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
+                  {saleProducts.map((product) => (
+                    <div
+                      key={product.id}
+                      onClick={() => openProductModal(product)}
+                      className={`group cursor-pointer rounded-xl border-2 border-[#F43F5E]/80 hover:border-[#FF512F] overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-lg ${
+                        darkMode ? "bg-slate-900" : "bg-white"
+                      }`}
+                    >
+                      <div className="relative aspect-square overflow-hidden bg-slate-100">
+                        <img
+                          src={
+                            product.image_url ||
+                            "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=600&auto=format&fit=crop"
+                          }
+                          alt={product.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-slate-900/85 text-white text-[10px] font-extrabold shadow">
+                          {getDvrCode(product.id)}
+                        </span>
+                        <span className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-[#DC2626] text-white text-[10px] font-black shadow">
+                          {product.product_type === "boost"
+                            ? "Cày thuê"
+                            : `Còn ${product.stock}`}
+                        </span>
+                      </div>
+                      <div className="p-2.5">
+                        <p className="text-xs font-bold line-clamp-1 mb-1 group-hover:text-[#EA580C] transition">
+                          {product.name}
+                        </p>
+                        <span className="text-xs sm:text-sm font-extrabold text-[#DC2626]">
+                          Giá Bán: {formatMoney(product.price)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 5. DANH MỤC GAME & DỊCH VỤ (Bấm vào sẽ mở trang danh mục riêng) */}
+          <section className="space-y-3 pt-2">
             <div className="flex items-center gap-2">
               <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#FF512F] to-[#F97316]" />
               <h2 className="text-base sm:text-lg font-extrabold uppercase tracking-tight">
@@ -1015,32 +1165,15 @@ export default function Index() {
               </h2>
             </div>
 
-            {selectedCategory !== "all" && (
-              <button
-                type="button"
-                onClick={() => setSelectedCategory("all")}
-                className="text-xs font-bold text-[#EA580C] hover:underline"
-              >
-                ← Xem tất cả danh mục
-              </button>
-            )}
-          </div>
-
-          {categories.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              {categories.map((cat) => {
-                const isSelected = selectedCategory === cat.id;
-                return (
+            {categories.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                {categories.map((cat) => (
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() =>
-                      setSelectedCategory(isSelected ? "all" : cat.id)
-                    }
-                    className={`category-glow-card group text-left rounded-2xl overflow-hidden border-2 transition-all duration-300 hover:-translate-y-1.5 ${
-                      isSelected
-                        ? "border-[#FF512F] shadow-lg shadow-orange-500/20"
-                        : darkMode
+                    onClick={() => handleSelectCategory(cat.id)}
+                    className={`category-glow-card group text-left rounded-2xl overflow-hidden border-2 transition-all duration-300 hover:-translate-y-1.5 cursor-pointer ${
+                      darkMode
                         ? "bg-slate-900 border-slate-800"
                         : "bg-white border-slate-100"
                     }`}
@@ -1064,140 +1197,18 @@ export default function Index() {
                       </p>
                     </div>
                   </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* 6. DANH SÁCH TÀI KHOẢN / DỊCH VỤ THEO DANH MỤC */}
-        <section className="space-y-3 pt-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-[#FF512F] to-[#F97316]" />
-              <h2 className="text-base sm:text-lg font-extrabold uppercase tracking-tight">
-                {selectedCategory === "all"
-                  ? "Tất Cả Tài Khoản & Dịch Vụ"
-                  : `Danh mục: ${selectedCategoryObj?.name || "Đang chọn"}`}
-              </h2>
-            </div>
-            <span className="text-xs font-semibold text-slate-400">
-              {filteredProducts.length} mục
-            </span>
-          </div>
-
-          {loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-              {[...Array(4)].map((_, idx) => (
-                <div
-                  key={idx}
-                  className="h-64 rounded-2xl bg-white dark:bg-slate-900 animate-pulse border border-slate-100 dark:border-slate-800"
-                />
-              ))}
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <div
-              className={`rounded-2xl border p-10 text-center flex flex-col items-center justify-center shadow-sm ${
-                darkMode
-                  ? "bg-slate-900 border-slate-800"
-                  : "bg-white border-slate-100"
-              }`}
-            >
-              <div className="w-16 h-16 rounded-2xl bg-orange-50 text-[#EA580C] flex items-center justify-center mb-3">
-                <PackageX className="w-8 h-8" />
+                ))}
               </div>
-              <h3 className="text-lg font-extrabold text-slate-800 dark:text-slate-100">
-                Đang hết hàng
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-500 max-w-md mt-1">
-                Danh mục này hiện đã bán hết tài khoản hoặc đang được Admin cập
-                nhật thêm hàng mới. Bạn vui lòng quay lại sau nhé!
-              </p>
-              {selectedCategory !== "all" && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory("all")}
-                  className="mt-4 px-5 py-2 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-xs font-bold shadow-sm hover:opacity-95 transition"
-                >
-                  Xem danh mục khác
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-              {filteredProducts.map((product) => {
-                const isBoost = product.product_type === "boost";
-                const isPreOrder =
-                  product.account_availability === "pre_order";
-                const outOfStock = !isBoost && product.stock <= 0;
-
-                return (
-                  <div
-                    key={product.id}
-                    onClick={() => openProductModal(product)}
-                    className={`group cursor-pointer rounded-2xl overflow-hidden border transition-all duration-300 hover:-translate-y-1 hover:border-[#FF512F] hover:shadow-lg ${
-                      darkMode
-                        ? "bg-slate-900 border-slate-800"
-                        : "bg-white border-slate-100 shadow-sm"
-                    }`}
-                  >
-                    <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
-                      <img
-                        src={
-                          product.image_url ||
-                          "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=600&auto=format&fit=crop"
-                        }
-                        alt={product.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                      <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-[11px] font-extrabold shadow">
-                        {isBoost
-                          ? "Cày thuê"
-                          : isPreOrder
-                          ? "Đặt trước"
-                          : product.category}
-                      </span>
-                    </div>
-
-                    <div className="p-3.5 space-y-2.5">
-                      <h3 className="text-xs sm:text-sm font-extrabold line-clamp-2 min-h-[2.5rem] group-hover:text-[#EA580C] transition">
-                        {product.name}
-                      </h3>
-
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>Loại: {isBoost ? "Dịch vụ" : "Tài khoản"}</span>
-                        <span>
-                          {isBoost
-                            ? "Xử lý nhanh"
-                            : outOfStock
-                            ? "Hết hàng"
-                            : `Kho: ${product.stock}`}
-                        </span>
-                      </div>
-
-                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                        <p className="text-sm sm:text-base font-black text-[#DC2626]">
-                          {formatMoney(product.price)}
-                        </p>
-
-                        <span className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-xs font-bold shadow-sm group-hover:opacity-95">
-                          {isBoost ? "Đặt ngay" : "Múc bằng ngay"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      </main>
+            )}
+          </section>
+        </main>
+      )}
 
       {/* ===================================================================== */}
-      {/* HỆ THỐNG 3 POPUP NẠP TIỀN (ẢNH 1 -> ẢNH 2 & ẢNH 3)                   */}
+      {/* HỆ THỐNG 3 POPUP NẠP TIỀN                                             */}
       {/* ===================================================================== */}
 
-      {/* MODAL 1 (ẢNH 1): CHỌN PHƯƠNG THỨC NẠP TIỀN */}
+      {/* MODAL 1: CHỌN PHƯƠNG THỨC NẠP TIỀN */}
       {topupModalStep === "method" && (
         <div
           onClick={() => setTopupModalStep("none")}
@@ -1211,7 +1222,6 @@ export default function Index() {
                 : "bg-white border-slate-100 text-slate-800"
             }`}
           >
-            {/* Header */}
             <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-base sm:text-lg font-extrabold">
                 Chọn phương thức nạp tiền
@@ -1225,9 +1235,7 @@ export default function Index() {
               </button>
             </div>
 
-            {/* 2 Lựa chọn phương thức */}
             <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800">
-              {/* Lựa chọn 1: Nạp thẻ cào (Card) -> Mở Ảnh 2 */}
               <button
                 type="button"
                 onClick={() => setTopupModalStep("card")}
@@ -1247,7 +1255,6 @@ export default function Index() {
                 <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-[#FF512F] transition" />
               </button>
 
-              {/* Lựa chọn 2: Ngân Hàng MB -> Mở Ảnh 3 */}
               <button
                 type="button"
                 onClick={() => setTopupModalStep("bank")}
@@ -1273,7 +1280,7 @@ export default function Index() {
         </div>
       )}
 
-      {/* MODAL 2 (ẢNH 2): NẠP THẺ CÀO */}
+      {/* MODAL 2: NẠP THẺ CÀO */}
       {topupModalStep === "card" && (
         <div
           onClick={() => setTopupModalStep("none")}
@@ -1287,7 +1294,6 @@ export default function Index() {
                 : "bg-white border-slate-100 text-slate-800"
             }`}
           >
-            {/* Header Modal Ảnh 2 */}
             <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <button
@@ -1311,9 +1317,7 @@ export default function Index() {
               </button>
             </div>
 
-            {/* Form Nạp Thẻ Ảnh 2 */}
             <form onSubmit={handleCardDeposit} className="p-5 space-y-4">
-              {/* Loại thẻ */}
               <div>
                 <label className="block text-xs font-extrabold mb-2">
                   Loại thẻ
@@ -1341,7 +1345,6 @@ export default function Index() {
                 </div>
               </div>
 
-              {/* Mệnh giá */}
               <div>
                 <label className="block text-xs font-extrabold mb-1.5">
                   Mệnh giá
@@ -1368,7 +1371,6 @@ export default function Index() {
                 </div>
               </div>
 
-              {/* Mã thẻ & Seri */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-extrabold mb-1.5">
@@ -1404,7 +1406,6 @@ export default function Index() {
                 </div>
               </div>
 
-              {/* Nút Nạp Thẻ Ngay & Link lịch sử */}
               <div className="pt-1 space-y-3">
                 <button
                   type="submit"
@@ -1430,7 +1431,7 @@ export default function Index() {
         </div>
       )}
 
-      {/* MODAL 3 (ẢNH 3): NGÂN HÀNG (BANK ATM) - TỰ ĐỘNG */}
+      {/* MODAL 3: NGÂN HÀNG (BANK ATM) - TỰ ĐỘNG */}
       {topupModalStep === "bank" && (
         <div
           onClick={() => setTopupModalStep("none")}
@@ -1444,7 +1445,6 @@ export default function Index() {
                 : "bg-white border-slate-100 text-slate-800"
             }`}
           >
-            {/* Header Modal Ảnh 3 */}
             <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <button
@@ -1468,9 +1468,7 @@ export default function Index() {
               </button>
             </div>
 
-            {/* Body Modal Ảnh 3 */}
             <div className="p-5 space-y-4">
-              {/* Khung QR bên trái + Thông tin ngân hàng bên phải */}
               <div
                 className={`rounded-2xl border p-4 flex flex-col sm:flex-row items-center gap-4 ${
                   darkMode
@@ -1478,7 +1476,6 @@ export default function Index() {
                     : "bg-slate-50/70 border-slate-100"
                 }`}
               >
-                {/* QR SePay */}
                 <div className="flex flex-col items-center shrink-0">
                   <div className="w-36 h-36 rounded-xl bg-white p-2 border border-slate-200 shadow-xs flex items-center justify-center">
                     <img
@@ -1492,7 +1489,6 @@ export default function Index() {
                   </span>
                 </div>
 
-                {/* Chi tiết tài khoản */}
                 <div className="flex-1 w-full space-y-2.5 text-center sm:text-left">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -1539,7 +1535,6 @@ export default function Index() {
                 </div>
               </div>
 
-              {/* Khung Nội dung chuyển khoản (bắt buộc) */}
               <div className="space-y-1.5">
                 <p className="text-xs font-bold flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#DC2626]" />
@@ -1588,7 +1583,6 @@ export default function Index() {
                 </div>
               </div>
 
-              {/* 3 Lưu ý nạp tự động bên dưới giống Ảnh 3 */}
               <div className="space-y-2 pt-1 text-xs text-slate-600 dark:text-slate-300">
                 <div className="flex items-start gap-2">
                   <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
@@ -1642,10 +1636,15 @@ export default function Index() {
           >
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-[#FF512F]/10 to-[#F97316]/10">
               <div>
-                <h3 className="text-base sm:text-lg font-extrabold text-[#EA580C]">
-                  {activeProduct.name}
-                </h3>
-                <p className="text-xs text-slate-500">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-extrabold">
+                    {getDvrCode(activeProduct.id)}
+                  </span>
+                  <h3 className="text-base sm:text-lg font-extrabold text-[#EA580C]">
+                    {activeProduct.name}
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
                   Danh mục: {activeProduct.category}
                 </p>
               </div>
