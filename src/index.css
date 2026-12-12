@@ -9,7 +9,7 @@
   /* Mặc định nền trắng sáng sạch sẽ, điểm nhấn đỏ cam */
   :root,
   .light {
-    --background: 210 20% 98%;         /* Nền trắng xám cực nhẹ #F8FAFC */
+    --background: 0 0% 95%;             /* Nền xám nhạt kiểu godroblox */
     --foreground: 222 25% 14%;         /* Chữ đen xám sắc nét */
 
     --card: 0 0% 100%;                 /* Khung thẻ trắng tinh #FFFFFF */
