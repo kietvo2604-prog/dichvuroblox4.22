@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Bell, X, EyeOff } from "lucide-react";
+import { Bell, X, EyeOff, MessageCircle } from "lucide-react";
 
 const WelcomePopup = () => {
   const [open, setOpen] = useState(false);
@@ -47,6 +47,16 @@ const WelcomePopup = () => {
         </div>
         <div className="px-5 py-4 text-sm text-foreground leading-relaxed max-h-[60vh] overflow-y-auto"
              dangerouslySetInnerHTML={{ __html: content.replace(/\n/g, "<br/>") }} />
+        <div className="grid grid-cols-2 gap-2 px-5 pb-4">
+          <a href="https://discord.gg/DichVuRoblox4" target="_blank" rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 rounded-lg bg-[#5865F2] px-3 py-2.5 text-sm font-bold text-white hover:opacity-90">
+            <MessageCircle className="w-4 h-4" /> Discord
+          </a>
+          <a href="https://zalo.me/0987672604" target="_blank" rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 rounded-lg bg-[#0068FF] px-3 py-2.5 text-sm font-bold text-white hover:opacity-90">
+            <MessageCircle className="w-4 h-4" /> Zalo
+          </a>
+        </div>
         <div className="flex flex-wrap justify-end gap-2 px-5 py-3 border-t border-border">
           <button onClick={dontShow}
             className="flex items-center gap-1.5 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-semibold hover:opacity-90">
