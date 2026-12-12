@@ -528,7 +528,6 @@ export default function Index() {
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          {/* Logo lấy từ cột value (shop_logo) trong DB */}
           <Link
             to="/"
             onClick={() => setSelectedCategory("all")}
@@ -550,7 +549,6 @@ export default function Index() {
             )}
           </Link>
 
-          {/* Cụm Nạp tiền + Darkmode + User bên phải */}
           <div className="flex items-center gap-2.5 sm:gap-3">
             <button
               type="button"
@@ -652,7 +650,9 @@ export default function Index() {
                       >
                         <ShieldCheck className="w-4 h-4" />
                         <span>
-                          {isAdmin ? "Trang Quản Trị Admin" : "Trang Cộng Tác Viên"}
+                          {isAdmin
+                            ? "Trang Quản Trị Admin"
+                            : "Trang Cộng Tác Viên"}
                         </span>
                       </Link>
                     )}
@@ -702,7 +702,6 @@ export default function Index() {
         {/* NẾU ĐANG BẤM VÀO 1 DANH MỤC CỤ THỂ */}
         {selectedCategory !== "all" && selectedCategoryObj ? (
           <section className="space-y-5">
-            {/* Thanh tiêu đề Danh mục */}
             <div
               className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs ${
                 darkMode
@@ -729,7 +728,6 @@ export default function Index() {
               </h1>
             </div>
 
-            {/* Danh sách sản phẩm trong danh mục hoặc thông báo Đang hết hàng */}
             {filteredProducts.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 {filteredProducts.map((prod) => {
@@ -750,7 +748,7 @@ export default function Index() {
                             <img
                               src={displayImg}
                               alt={prod.name}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                             />
                           )}
                           <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 text-white text-[11px] font-extrabold tracking-wide backdrop-blur-xs">
@@ -788,7 +786,6 @@ export default function Index() {
                 })}
               </div>
             ) : (
-              /* Khung thông báo Đang hết hàng khi danh mục trống */
               <div
                 className={`rounded-3xl border py-14 px-6 text-center max-w-xl mx-auto shadow-xs ${
                   darkMode
@@ -819,9 +816,8 @@ export default function Index() {
         ) : (
           /* TRANG CHỦ CHÍNH */
           <>
-            {/* 2. HERO 2 CỘT: BANNER (TRÁI) + NẠP THẺ & CHUYỂN KHOẢN (PHẢI) */}
+            {/* 2. HERO 2 CỘT */}
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              {/* Cột trái: Banner lấy từ cột value của hero_banner trong DB */}
               <div
                 className={`lg:col-span-7 rounded-2xl overflow-hidden border flex flex-col justify-between shadow-xs ${
                   darkMode
@@ -852,7 +848,6 @@ export default function Index() {
                   )}
                 </div>
 
-                {/* Thanh cam kết dưới đáy Banner */}
                 <div
                   className={`px-4 py-2.5 flex items-center justify-between text-xs border-t ${
                     darkMode
@@ -972,7 +967,6 @@ export default function Index() {
                   </form>
                 </div>
 
-                {/* Khung bấm nhanh Chuyển Khoản */}
                 <button
                   type="button"
                   onClick={() => setTopupModalStep("bank")}
@@ -1080,7 +1074,7 @@ export default function Index() {
               </section>
             )}
 
-            {/* 5. DANH MỤC GAME & DỊCH VỤ (ĐÃ CẬP NHẬT GIỐNG ẢNH 2) */}
+            {/* 5. DANH MỤC GAME & DỊCH VỤ */}
             <section className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -1106,7 +1100,6 @@ export default function Index() {
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                   {categories.map((cat) => {
-                    // Lọc các sản phẩm thuộc danh mục này để tính số lượng & giá
                     const catProds = products.filter((p) => {
                       const prodCat = (p.category || "").trim().toLowerCase();
                       return (
@@ -1115,13 +1108,11 @@ export default function Index() {
                       );
                     });
 
-                    // Tổng số nick còn hàng
                     const totalStock = catProds.reduce(
                       (sum, p) => sum + (Number(p.stock) || 0),
                       0
                     );
 
-                    // Tổng số đã bán (cộng từ cột sold_count nếu có + đơn giao dịch gần đây)
                     const soldFromCol = catProds.reduce(
                       (sum, p) => sum + (Number((p as any).sold_count) || 0),
                       0
@@ -1137,7 +1128,6 @@ export default function Index() {
                     }).length;
                     const totalSold = soldFromCol + soldFromRecent;
 
-                    // Giá bán thấp nhất trong danh mục & giá gốc gạch ngang
                     const cheapestProd = [...catProds].sort(
                       (a, b) => a.price - b.price
                     )[0];
@@ -1162,8 +1152,7 @@ export default function Index() {
                             : "bg-white border-slate-100 hover:border-orange-400 shadow-xs"
                         }`}
                       >
-                        {/* Khung ảnh + huy hiệu giảm giá -50% */}
-                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                           {price > 0 && (
                             <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-gradient-to-r from-[#FF512F] to-[#F97316] px-2.5 py-0.5 text-xs font-extrabold text-white shadow-sm">
                               -{discountPercent}%
@@ -1173,14 +1162,12 @@ export default function Index() {
                             <img
                               src={cat.image_url}
                               alt={cat.name}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                             />
                           )}
                         </div>
 
-                        {/* Phần thông tin giống Ảnh 2 */}
                         <div className="p-3.5 space-y-2">
-                          {/* 2 pill: Còn ... & Đã múc ... */}
                           <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-400">
                               <Package className="w-3.5 h-3.5" />
@@ -1196,12 +1183,10 @@ export default function Index() {
                             </span>
                           </div>
 
-                          {/* Tên danh mục */}
                           <h3 className="font-extrabold text-sm sm:text-base uppercase line-clamp-2 leading-snug group-hover:text-orange-600 transition-colors">
                             {cat.name}
                           </h3>
 
-                          {/* Giá đỏ + Giá gốc gạch ngang */}
                           {price > 0 ? (
                             <div className="flex items-baseline gap-2 pt-0.5">
                               <span className="text-base font-black text-rose-600">
@@ -1234,7 +1219,6 @@ export default function Index() {
          ========================================================= */}
       {topupModalStep !== "none" && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          {/* MODAL 1: CHỌN PHƯƠNG THỨC NẠP TIỀN */}
           {topupModalStep === "method" && (
             <div
               className={`w-full max-w-md rounded-3xl border p-6 shadow-2xl space-y-4 ${
@@ -1310,7 +1294,6 @@ export default function Index() {
             </div>
           )}
 
-          {/* MODAL 2: NẠP THẺ CÀO */}
           {topupModalStep === "card" && (
             <div
               className={`w-full max-w-md rounded-3xl border p-6 shadow-2xl space-y-4 ${
@@ -1438,7 +1421,6 @@ export default function Index() {
             </div>
           )}
 
-          {/* MODAL 3: NGÂN HÀNG (BANK ATM) - TỰ ĐỘNG */}
           {topupModalStep === "bank" && (
             <div
               className={`w-full max-w-lg rounded-3xl border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto ${
@@ -1519,7 +1501,6 @@ export default function Index() {
                 </div>
               </div>
 
-              {/* Nội dung chuyển khoản bắt buộc */}
               <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2">
                 <div>
                   <p className="text-[11px] font-bold text-rose-600 uppercase">
@@ -1712,46 +1693,44 @@ export default function Index() {
                     </div>
                   </>
                 ) : (
-                  <>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="text-xs font-bold block mb-1">
-                          Số lượng
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={Math.max(1, activeProduct.stock)}
-                          value={quantity}
-                          onChange={(e) =>
-                            setQuantity(Math.max(1, Number(e.target.value)))
-                          }
-                          className={`w-full rounded-xl border px-3 py-2 text-xs font-bold outline-none focus:border-orange-500 ${
-                            darkMode
-                              ? "bg-slate-800 border-slate-700"
-                              : "bg-slate-50 border-slate-200"
-                          }`}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-bold block mb-1">
-                          Mã giảm giá
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Nhập mã (nếu có)"
-                          value={discountCode}
-                          onChange={(e) => setDiscountCode(e.target.value)}
-                          className={`w-full rounded-xl border px-3 py-2 text-xs uppercase outline-none focus:border-orange-500 ${
-                            darkMode
-                              ? "bg-slate-800 border-slate-700"
-                              : "bg-slate-50 border-slate-200"
-                          }`}
-                        />
-                      </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="text-xs font-bold block mb-1">
+                        Số lượng
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={Math.max(1, activeProduct.stock)}
+                        value={quantity}
+                        onChange={(e) =>
+                          setQuantity(Math.max(1, Number(e.target.value)))
+                        }
+                        className={`w-full rounded-xl border px-3 py-2 text-xs font-bold outline-none focus:border-orange-500 ${
+                          darkMode
+                            ? "bg-slate-800 border-slate-700"
+                            : "bg-slate-50 border-slate-200"
+                        }`}
+                      />
                     </div>
-                  </>
+
+                    <div>
+                      <label className="text-xs font-bold block mb-1">
+                        Mã giảm giá
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Nhập mã (nếu có)"
+                        value={discountCode}
+                        onChange={(e) => setDiscountCode(e.target.value)}
+                        className={`w-full rounded-xl border px-3 py-2 text-xs uppercase outline-none focus:border-orange-500 ${
+                          darkMode
+                            ? "bg-slate-800 border-slate-700"
+                            : "bg-slate-50 border-slate-200"
+                        }`}
+                      />
+                    </div>
+                  </div>
                 )}
 
                 <button
