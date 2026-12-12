@@ -547,10 +547,14 @@ export default function Index() {
           {/* Cụm Nạp tiền (Hover hoặc Click mở Modal Ảnh 1) + Darkmode + User bên phải */}
           <div className="flex items-center gap-2.5 sm:gap-3">
             <button
-              type="button"
-              onMouseEnter={() => {
-                if (topupModalStep === "none") setTopupModalStep("method");
-              }}
+              <button
+             type="button"
+             onClick={() => setTopupModalStep("method")}
+         className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#EC4899] to-[#F43F5E] hover:from-[#DB2777] hover:to-[#E11D48] text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer"
+                >
+  <Coins className="w-4 h-4" />
+  <span>Nạp tiền</span>
+             </button>
               onClick={() => setTopupModalStep("method")}
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#EC4899] to-[#F43F5E] hover:from-[#DB2777] hover:to-[#E11D48] text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer"
             >
