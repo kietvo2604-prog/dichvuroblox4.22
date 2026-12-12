@@ -799,7 +799,7 @@ const Index = () => {
                   <div className="relative h-full w-full min-h-[310px]">
                     <img
                       src={bannerImage}
-                      alt="ShopKietZ Banner"
+                      alt="DichVuRoblox4 Banner"
                       className="h-full w-full object-cover"
                     />
                     <div className="absolute bottom-4 right-4 flex items-center gap-1.5">
@@ -844,7 +844,7 @@ const Index = () => {
                       </div>
 
                       <h1 className="text-2xl font-black uppercase tracking-tight text-slate-900 sm:text-4xl">
-                        🎮 SHOPKIETZ <span className="text-orange-red">BLOX FRUITS</span>
+                        🎮 DichVuRoblox4 <span className="text-orange-red">BLOX FRUITS</span>
                       </h1>
 
                       <p className="text-xs font-bold text-slate-600 sm:text-sm">
@@ -876,12 +876,12 @@ const Index = () => {
                             <br />
                             {t("Hỗ trợ khách hàng:", "Customer support:")}{" "}
                             <a
-                              href="https://discord.gg/shopkietz"
+                              href="https://discord.gg/DichVuRoblox4"
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-orange-red underline underline-offset-2"
                             >
-                              Discord ShopKietZ
+                              Discord DichVuRoblox4
                             </a>
                           </p>
                         )}
