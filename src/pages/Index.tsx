@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -24,6 +24,9 @@ import {
   Shield,
   Headphones,
   CheckCircle2,
+  Info,
+  AlertCircle,
+  ArrowLeft,
 } from "lucide-react";
 
 interface Category {
@@ -80,17 +83,69 @@ interface PurchaseResult {
   is_boost?: boolean;
 }
 
-const TELCOS = [
-  { id: "Viettel", label: "Viettel", color: "text-red-600" },
-  { id: "Vinaphone", label: "Vinaphone", color: "text-blue-600" },
-  { id: "Mobifone", label: "Mobifone", color: "text-sky-600" },
-  { id: "VNMobi", label: "VNMobi", color: "text-amber-600" },
-  { id: "Zing", label: "Zing", color: "text-orange-600" },
+const CARD_TYPES = [
+  {
+    id: "viettel",
+    apiCode: "VIETTEL",
+    name: "Viettel",
+    color: "text-red-600",
+    serialLengths: [11, 14],
+    codeLengths: [13, 15],
+    serialHint: "11 hoặc 14 số",
+    codeHint: "13 hoặc 15 số",
+  },
+  {
+    id: "vinaphone",
+    apiCode: "VINAPHONE",
+    name: "Vinaphone",
+    color: "text-blue-600",
+    serialLengths: [14],
+    codeLengths: [12, 14],
+    serialHint: "14 số",
+    codeHint: "12 hoặc 14 số",
+  },
+  {
+    id: "mobifone",
+    apiCode: "MOBIFONE",
+    name: "Mobifone",
+    color: "text-sky-600",
+    serialLengths: [15],
+    codeLengths: [12],
+    serialHint: "15 số",
+    codeHint: "12 số",
+  },
+  {
+    id: "garena",
+    apiCode: "GARENA",
+    name: "Garena",
+    color: "text-rose-600",
+    serialLengths: [9],
+    codeLengths: [9],
+    serialHint: "9 số",
+    codeHint: "9 số",
+  },
+  {
+    id: "zing",
+    apiCode: "ZING",
+    name: "Zing",
+    color: "text-orange-600",
+    serialLengths: [9, 10, 12],
+    codeLengths: [9, 10, 12],
+    serialHint: "9 - 12 ký tự",
+    codeHint: "9 - 12 ký tự",
+  },
 ];
 
 const CARD_AMOUNTS = [
   10000, 20000, 30000, 50000, 100000, 200000, 300000, 500000, 1000000,
 ];
+
+const BANK_INFO = {
+  bankShort: "MB",
+  bankFullName: "NGAN HANG TMCP QUAN DOI (MB BANK)",
+  accountNumber: "0987672604",
+  accountHolder: "VO ANH KIET",
+};
 
 export default function Index() {
   const navigate = useNavigate();
@@ -111,16 +166,18 @@ export default function Index() {
   const [recentPurchases, setRecentPurchases] = useState<RecentPurchase[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Nạp thẻ state (topup_requests)
-  const [telco, setTelco] = useState("Viettel");
+  // Hệ thống 3 Modal Nạp Tiền (method: Ảnh 1 | card: Ảnh 2 | bank: Ảnh 3)
+  const [topupModalStep, setTopupModalStep] = useState<
+    "none" | "method" | "card" | "bank"
+  >("none");
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  // Nạp thẻ state (dùng chung cho cả Hero & Modal Ảnh 2)
+  const [selectedCardId, setSelectedCardId] = useState("viettel");
   const [cardAmount, setCardAmount] = useState("");
   const [cardPin, setCardPin] = useState("");
   const [cardSerial, setCardSerial] = useState("");
   const [submittingCard, setSubmittingCard] = useState(false);
-
-  // Modal chuyển khoản nhanh
-  const [showBankModal, setShowBankModal] = useState(false);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   // Product Detail & Checkout Modal
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
@@ -245,37 +302,97 @@ export default function Index() {
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  // Gửi yêu cầu nạp thẻ vào bảng topup_requests
+  // Nội dung chuyển khoản SePay tự động của user hiện tại
+  const sepayContent = useMemo(() => {
+    return profile?.transfer_code || profile?.recharge_code || "VAK000";
+  }, [profile]);
+
+  const sepayQrUrl = useMemo(() => {
+    return `https://qr.sepay.vn/img?acc=${BANK_INFO.accountNumber}&bank=${
+      BANK_INFO.bankShort
+    }&amount=&des=${encodeURIComponent(sepayContent)}`;
+  }, [sepayContent]);
+
+  // Gửi thẻ cào (lưu topup_requests + gọi Edge Function charge-card như TopUp.tsx)
   const handleCardDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
       toast.error("Vui lòng đăng nhập trước khi nạp thẻ!");
-      navigate("/auth");
+      navigate("/dang-nhap");
       return;
     }
-    if (!cardAmount) {
-      toast.error("Vui lòng chọn mệnh giá thẻ!");
+
+    const currentCard =
+      CARD_TYPES.find((c) => c.id === selectedCardId) || CARD_TYPES[0];
+    const denom = Number(cardAmount);
+
+    if (!denom) {
+      toast.error("Vui lòng chọn đúng mệnh giá thẻ!");
       return;
     }
-    if (!cardPin.trim() || !cardSerial.trim()) {
-      toast.error("Vui lòng nhập đầy đủ Mã thẻ và Số seri!");
+
+    const cleanSerial = cardSerial.trim();
+    const cleanPin = cardPin.trim();
+
+    if (!cleanSerial) {
+      toast.error("Vui lòng nhập số Seri!");
       return;
+    }
+    if (!cleanPin) {
+      toast.error("Vui lòng nhập Mã thẻ!");
+      return;
+    }
+
+    if (selectedCardId !== "zing") {
+      const serialDigits = cleanSerial.replace(/\D/g, "");
+      const codeDigits = cleanPin.replace(/\D/g, "");
+      if (!currentCard.serialLengths.includes(serialDigits.length)) {
+        toast.error(
+          `Số Seri ${currentCard.name} phải có ${currentCard.serialHint}`
+        );
+        return;
+      }
+      if (!currentCard.codeLengths.includes(codeDigits.length)) {
+        toast.error(`Mã thẻ ${currentCard.name} phải có ${currentCard.codeHint}`);
+        return;
+      }
     }
 
     setSubmittingCard(true);
     try {
-      const amountNum = Number(cardAmount);
-      const { error } = await supabase.from("topup_requests").insert({
-        user_id: user.id,
-        amount: amountNum,
-        method: `Thẻ cào ${telco}`,
-        status: "pending",
-        note: `Nhà mạng: ${telco} | Seri: ${cardSerial.trim()} | Mã thẻ: ${cardPin.trim()}`,
+      const activeApi = shopSettings.charge_card_api || "gachthefast";
+      const { data: insertData, error: insertError } = await supabase
+        .from("topup_requests")
+        .insert({
+          user_id: user.id,
+          amount: denom,
+          method: `Thẻ cào ${currentCard.name}`,
+          note: `API: ${
+            activeApi === "thesieure" ? "thesieure.com" : "muathetot.vn"
+          } | Seri: ${cleanSerial} | Mã: ${cleanPin} | Mệnh giá: ${denom.toLocaleString(
+            "vi-VN"
+          )}đ`,
+        })
+        .select("id")
+        .single();
+
+      if (insertError || !insertData) {
+        throw insertError || new Error("Không thể tạo yêu cầu nạp thẻ");
+      }
+
+      await supabase.functions.invoke("charge-card", {
+        body: {
+          telco: currentCard.apiCode,
+          code: cleanPin,
+          serial: cleanSerial,
+          amount: denom,
+          user_id: user.id,
+          topup_request_id: insertData.id,
+        },
       });
 
-      if (error) throw error;
       toast.success(
-        "Đã gửi thẻ lên hệ thống! Vui lòng chờ 1-3 phút để duyệt tự động."
+        "Đã gửi thẻ cào! Thẻ đang được xử lý tự động, vui lòng chờ 1-3 phút."
       );
       setCardPin("");
       setCardSerial("");
@@ -303,7 +420,7 @@ export default function Index() {
 
     if (!user) {
       toast.error("Vui lòng đăng nhập để mua hàng!");
-      navigate("/auth");
+      navigate("/dang-nhap");
       return;
     }
 
@@ -337,7 +454,9 @@ export default function Index() {
           status: "pending",
           is_boost: true,
         });
-        toast.success(`Đặt dịch vụ cày thuê thành công! Mã đơn: ${res.order_code}`);
+        toast.success(
+          `Đặt dịch vụ cày thuê thành công! Mã đơn: ${res.order_code}`
+        );
       } else {
         const { data, error } = await supabase.rpc("purchase_product_batch", {
           p_user_id: user.id,
@@ -377,10 +496,8 @@ export default function Index() {
   const formatMoney = (val: number | null | undefined) =>
     `${(val ?? 0).toLocaleString("vi-VN")}đ`;
 
-  // Sản phẩm Săn Sale (hiển thị 5 sản phẩm nổi bật đầu tiên)
   const saleProducts = products.slice(0, 5);
 
-  // Lọc sản phẩm theo danh mục đang chọn (khớp theo name hoặc slug)
   const selectedCategoryObj = categories.find((c) => c.id === selectedCategory);
   const filteredProducts =
     selectedCategory === "all" || !selectedCategoryObj
@@ -397,11 +514,6 @@ export default function Index() {
     shopSettings.hero_banner ||
     shopSettings.banner_url ||
     "https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=1400&auto=format&fit=crop";
-
-  const userTransferCode =
-    profile?.transfer_code ||
-    profile?.recharge_code ||
-    "NAP KZ (Đăng nhập để lấy mã)";
 
   return (
     <div
@@ -432,15 +544,19 @@ export default function Index() {
             </div>
           </Link>
 
-          {/* Cụm Nạp tiền + Darkmode + User bên phải */}
+          {/* Cụm Nạp tiền (Hover hoặc Click mở Modal Ảnh 1) + Darkmode + User bên phải */}
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <Link
-              to="/nap-tien"
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#EC4899] to-[#F43F5E] hover:from-[#DB2777] hover:to-[#E11D48] text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95"
+            <button
+              type="button"
+              onMouseEnter={() => {
+                if (topupModalStep === "none") setTopupModalStep("method");
+              }}
+              onClick={() => setTopupModalStep("method")}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#EC4899] to-[#F43F5E] hover:from-[#DB2777] hover:to-[#E11D48] text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer"
             >
               <Coins className="w-4 h-4" />
               <span>Nạp tiền</span>
-            </Link>
+            </button>
 
             <button
               type="button"
@@ -567,7 +683,7 @@ export default function Index() {
               </div>
             ) : (
               <Link
-                to="/auth"
+                to="/dang-nhap"
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-orange-200 bg-orange-50 text-[#EA580C] hover:bg-orange-100 text-xs sm:text-sm font-bold transition"
               >
                 <User className="w-4 h-4" />
@@ -651,13 +767,13 @@ export default function Index() {
 
                 {/* Chọn nhà mạng */}
                 <div className="grid grid-cols-5 gap-1.5 mb-3">
-                  {TELCOS.map((item) => {
-                    const active = telco === item.id;
+                  {CARD_TYPES.map((item) => {
+                    const active = selectedCardId === item.id;
                     return (
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setTelco(item.id)}
+                        onClick={() => setSelectedCardId(item.id)}
                         className={`py-2 px-1 rounded-lg border text-[11px] font-extrabold transition flex items-center justify-center ${
                           active
                             ? "border-[#FF512F] bg-orange-50/70 shadow-sm ring-1 ring-[#FF512F]/40"
@@ -666,13 +782,13 @@ export default function Index() {
                             : "border-slate-200 bg-white hover:border-orange-200"
                         } ${item.color}`}
                       >
-                        {item.label}
+                        {item.name}
                       </button>
                     );
                   })}
                 </div>
 
-                {/* Form nhập thẻ (gửi vào topup_requests, chiết khấu 20% = nhận 80%) */}
+                {/* Form nhập thẻ */}
                 <form onSubmit={handleCardDeposit} className="space-y-2.5">
                   <div className="relative">
                     <select
@@ -730,21 +846,21 @@ export default function Index() {
                 </form>
               </div>
 
-              {/* Khu vực Chuyển Khoản */}
+              {/* Khu vực Chuyển Khoản -> Bấm mở thẳng Modal Ảnh 3 */}
               <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[11px] font-extrabold uppercase tracking-wide">
                     CHUYỂN KHOẢN
                   </span>
                   <span className="text-[11px] text-slate-400">
-                    Cộng tiền tự động 100%
+                    Cộng tiền tự động
                   </span>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => setShowBankModal(true)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border transition ${
+                  onClick={() => setTopupModalStep("bank")}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border transition cursor-pointer ${
                     darkMode
                       ? "border-slate-800 bg-slate-800/70 hover:border-orange-500/40"
                       : "border-slate-100 bg-slate-50/70 hover:border-orange-200 hover:bg-orange-50/40"
@@ -755,7 +871,7 @@ export default function Index() {
                       MB
                     </span>
                     <span className="text-xs font-bold">
-                      Ngân Hàng / QR Auto 24/7
+                      Ngân Hàng MB Bank
                     </span>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -765,7 +881,7 @@ export default function Index() {
           </div>
         </section>
 
-        {/* 3. THANH CHẠY GIAO DỊCH MỚI (RPC get_recent_purchases) */}
+        {/* 3. THANH CHẠY GIAO DỊCH MỚI */}
         <section
           className={`rounded-xl border px-3.5 py-2 shadow-sm flex items-center gap-3 overflow-hidden ${
             darkMode
@@ -983,7 +1099,6 @@ export default function Index() {
               ))}
             </div>
           ) : filteredProducts.length === 0 ? (
-            /* Màn hình thông báo Đang hết hàng khi danh mục trống */
             <div
               className={`rounded-2xl border p-10 text-center flex flex-col items-center justify-center shadow-sm ${
                 darkMode
@@ -1081,7 +1196,440 @@ export default function Index() {
         </section>
       </main>
 
-      {/* 7. MODAL CHI TIẾT & THANH TOÁN (TỰ ĐỘNG XỬ LÝ CẢ ACCOUNT & BOOST QUA RPC) */}
+      {/* ===================================================================== */}
+      {/* HỆ THỐNG 3 POPUP NẠP TIỀN (ẢNH 1 -> ẢNH 2 & ẢNH 3)                   */}
+      {/* ===================================================================== */}
+
+      {/* MODAL 1 (ẢNH 1): CHỌN PHƯƠNG THỨC NẠP TIỀN */}
+      {topupModalStep === "method" && (
+        <div
+          onClick={() => setTopupModalStep("none")}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
+              darkMode
+                ? "bg-slate-900 border-slate-800 text-slate-100"
+                : "bg-white border-slate-100 text-slate-800"
+            }`}
+          >
+            {/* Header */}
+            <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base sm:text-lg font-extrabold">
+                Chọn phương thức nạp tiền
+              </h3>
+              <button
+                type="button"
+                onClick={() => setTopupModalStep("none")}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 2 Lựa chọn phương thức */}
+            <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800">
+              {/* Lựa chọn 1: Nạp thẻ cào (Card) -> Mở Ảnh 2 */}
+              <button
+                type="button"
+                onClick={() => setTopupModalStep("card")}
+                className="w-full py-3.5 px-2 flex items-center gap-4 text-left hover:bg-orange-50/60 dark:hover:bg-slate-800/70 rounded-xl transition group cursor-pointer"
+              >
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-md shrink-0 group-hover:scale-105 transition-transform">
+                  <CreditCard className="w-6 h-6" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm sm:text-base font-extrabold group-hover:text-[#EA580C] transition">
+                    Nạp thẻ cào (Card)
+                  </p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Viettel, Vinaphone, Mobifone, Garena, Zing.
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-[#FF512F] transition" />
+              </button>
+
+              {/* Lựa chọn 2: Ngân Hàng MB -> Mở Ảnh 3 */}
+              <button
+                type="button"
+                onClick={() => setTopupModalStep("bank")}
+                className="w-full py-3.5 px-2 flex items-center gap-4 text-left hover:bg-orange-50/60 dark:hover:bg-slate-800/70 rounded-xl transition group cursor-pointer"
+              >
+                <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <span className="font-black text-blue-600 text-base tracking-tighter">
+                    MB
+                  </span>
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm sm:text-base font-extrabold group-hover:text-[#EA580C] transition">
+                    Ngân Hàng MB Bank
+                  </p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Chuyển khoản QR Auto 24/7 (Cộng tiền sau 1-3 phút)
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-[#FF512F] transition" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2 (ẢNH 2): NẠP THẺ CÀO */}
+      {topupModalStep === "card" && (
+        <div
+          onClick={() => setTopupModalStep("none")}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
+              darkMode
+                ? "bg-slate-900 border-slate-800 text-slate-100"
+                : "bg-white border-slate-100 text-slate-800"
+            }`}
+          >
+            {/* Header Modal Ảnh 2 */}
+            <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTopupModalStep("method")}
+                  title="Quay lại chọn phương thức"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <h3 className="text-base sm:text-lg font-extrabold">
+                  Nạp thẻ cào
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTopupModalStep("none")}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Form Nạp Thẻ Ảnh 2 */}
+            <form onSubmit={handleCardDeposit} className="p-5 space-y-4">
+              {/* Loại thẻ */}
+              <div>
+                <label className="block text-xs font-extrabold mb-2">
+                  Loại thẻ
+                </label>
+                <div className="grid grid-cols-5 gap-2">
+                  {CARD_TYPES.map((item) => {
+                    const active = selectedCardId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSelectedCardId(item.id)}
+                        className={`py-2.5 px-1 rounded-xl border text-xs font-extrabold transition flex items-center justify-center ${
+                          active
+                            ? "border-[#FF512F] bg-orange-50/80 shadow-sm ring-1 ring-[#FF512F]/40"
+                            : darkMode
+                            ? "border-slate-700 bg-slate-800 hover:border-slate-600"
+                            : "border-slate-200 bg-white hover:border-orange-200"
+                        } ${item.color}`}
+                      >
+                        {item.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Mệnh giá */}
+              <div>
+                <label className="block text-xs font-extrabold mb-1.5">
+                  Mệnh giá
+                </label>
+                <div className="relative">
+                  <select
+                    value={cardAmount}
+                    onChange={(e) => setCardAmount(e.target.value)}
+                    className={`w-full appearance-none rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm font-medium focus:outline-none focus:border-[#FF512F] ${
+                      darkMode
+                        ? "bg-slate-800 border-slate-700 text-slate-100"
+                        : "bg-white border-slate-200 text-slate-700"
+                    }`}
+                  >
+                    <option value="">-- Chọn đúng mệnh giá. Sai mất thẻ --</option>
+                    {CARD_AMOUNTS.map((amt) => (
+                      <option key={amt} value={amt}>
+                        {amt.toLocaleString("vi-VN")}đ (Thực nhận:{" "}
+                        {Math.floor(amt * 0.8).toLocaleString("vi-VN")}đ)
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                </div>
+              </div>
+
+              {/* Mã thẻ & Seri */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-extrabold mb-1.5">
+                    Mã thẻ
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Nhập mã thẻ cào"
+                    value={cardPin}
+                    onChange={(e) => setCardPin(e.target.value)}
+                    className={`w-full rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:border-[#FF512F] ${
+                      darkMode
+                        ? "bg-slate-800 border-slate-700 text-slate-100"
+                        : "bg-white border-slate-200 text-slate-800"
+                    }`}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold mb-1.5">
+                    Seri
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Nhập số seri thẻ"
+                    value={cardSerial}
+                    onChange={(e) => setCardSerial(e.target.value)}
+                    className={`w-full rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:border-[#FF512F] ${
+                      darkMode
+                        ? "bg-slate-800 border-slate-700 text-slate-100"
+                        : "bg-white border-slate-200 text-slate-800"
+                    }`}
+                  />
+                </div>
+              </div>
+
+              {/* Nút Nạp Thẻ Ngay & Link lịch sử */}
+              <div className="pt-1 space-y-3">
+                <button
+                  type="submit"
+                  disabled={submittingCard}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] hover:opacity-95 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-orange-500/20 transition active:scale-95 disabled:opacity-60"
+                >
+                  {submittingCard ? "Đang gửi thẻ..." : "Nạp Thẻ Ngay"}
+                </button>
+
+                <p className="text-xs italic text-slate-500">
+                  Xem danh sách nạp thẻ{" "}
+                  <Link
+                    to="/lich-su-nap"
+                    onClick={() => setTopupModalStep("none")}
+                    className="text-[#DC2626] font-extrabold underline hover:text-[#EA580C]"
+                  >
+                    tại đây (click)
+                  </Link>
+                </p>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3 (ẢNH 3): NGÂN HÀNG (BANK ATM) - TỰ ĐỘNG */}
+      {topupModalStep === "bank" && (
+        <div
+          onClick={() => setTopupModalStep("none")}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
+              darkMode
+                ? "bg-slate-900 border-slate-800 text-slate-100"
+                : "bg-white border-slate-100 text-slate-800"
+            }`}
+          >
+            {/* Header Modal Ảnh 3 */}
+            <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTopupModalStep("method")}
+                  title="Quay lại chọn phương thức"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <h3 className="text-base sm:text-lg font-extrabold">
+                  Ngân hàng (Bank ATM) - Tự động
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTopupModalStep("none")}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body Modal Ảnh 3 */}
+            <div className="p-5 space-y-4">
+              {/* Khung QR bên trái + Thông tin ngân hàng bên phải */}
+              <div
+                className={`rounded-2xl border p-4 flex flex-col sm:flex-row items-center gap-4 ${
+                  darkMode
+                    ? "bg-slate-800/60 border-slate-700"
+                    : "bg-slate-50/70 border-slate-100"
+                }`}
+              >
+                {/* QR SePay */}
+                <div className="flex flex-col items-center shrink-0">
+                  <div className="w-36 h-36 rounded-xl bg-white p-2 border border-slate-200 shadow-xs flex items-center justify-center">
+                    <img
+                      src={sepayQrUrl}
+                      alt="QR SePay MB Bank"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <span className="text-[11px] text-slate-400 mt-1.5 text-center">
+                    Quét mã bằng app ngân hàng
+                  </span>
+                </div>
+
+                {/* Chi tiết tài khoản */}
+                <div className="flex-1 w-full space-y-2.5 text-center sm:text-left">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      NGÂN HÀNG
+                    </p>
+                    <p className="text-xs sm:text-sm font-extrabold">
+                      {BANK_INFO.bankFullName}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      CHỦ TÀI KHOẢN
+                    </p>
+                    <p className="text-xs sm:text-sm font-extrabold">
+                      {BANK_INFO.accountHolder}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      SỐ TÀI KHOẢN
+                    </p>
+                    <div className="inline-flex items-center gap-2 mt-0.5">
+                      <span className="text-base sm:text-lg font-black text-[#DC2626] tracking-wide">
+                        {BANK_INFO.accountNumber}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopy(BANK_INFO.accountNumber, "số tài khoản")
+                        }
+                        className="p-1.5 rounded-lg bg-red-50 text-[#DC2626] hover:bg-red-100 transition"
+                        title="Sao chép số tài khoản"
+                      >
+                        {copiedField === "số tài khoản" ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Khung Nội dung chuyển khoản (bắt buộc) */}
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#DC2626]" />
+                  <span>Nội dung chuyển khoản</span>
+                  <span className="text-[#DC2626]">(bắt buộc)</span>
+                </p>
+
+                <div
+                  className={`rounded-xl border-2 border-dashed border-red-200 dark:border-red-900/60 px-4 py-3 flex items-center justify-between ${
+                    darkMode ? "bg-red-950/20" : "bg-red-50/40"
+                  }`}
+                >
+                  <span className="text-base sm:text-lg font-black text-[#DC2626] tracking-wide">
+                    {user ? sepayContent : "Vui lòng đăng nhập"}
+                  </span>
+
+                  {user ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(sepayContent, "nội dung chuyển khoản")
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#FF512F] to-[#F97316] hover:opacity-95 text-white text-xs font-extrabold shadow-xs transition active:scale-95"
+                    >
+                      {copiedField === "nội dung chuyển khoản" ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Đã copy</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <Link
+                      to="/dang-nhap"
+                      onClick={() => setTopupModalStep("none")}
+                      className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-xs font-extrabold"
+                    >
+                      Đăng nhập
+                    </Link>
+                  )}
+                </div>
+              </div>
+
+              {/* 3 Lưu ý nạp tự động bên dưới giống Ảnh 3 */}
+              <div className="space-y-2 pt-1 text-xs text-slate-600 dark:text-slate-300">
+                <div className="flex items-start gap-2">
+                  <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                  <p>
+                    Ghi đúng nội dung{" "}
+                    <strong className="text-[#DC2626]">{sepayContent}</strong>{" "}
+                    để tiền được cộng tự động.
+                  </p>
+                </div>
+
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <p>
+                    Chuyển xong đợi{" "}
+                    <strong className="text-emerald-600">1 - 3 phút</strong>,
+                    tiền sẽ tự cộng vào tài khoản, không cần báo admin.
+                  </p>
+                </div>
+
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
+                  <p>
+                    <strong className="text-[#DC2626]">
+                      Min BANK là 2.000đ.
+                    </strong>{" "}
+                    Không dùng MoMo hoặc quét nhầm QR khi nạp ZaloPay, chỉ copy
+                    đúng thông tin dán vào.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* MODAL CHI TIẾT SẢN PHẨM & THANH TOÁN (ACCOUNT & BOOST QUA RPC)        */}
+      {/* ===================================================================== */}
       {activeProduct && (
         <div
           onClick={() => setActiveProduct(null)}
@@ -1095,7 +1643,6 @@ export default function Index() {
                 : "bg-white border-slate-100 text-slate-800"
             }`}
           >
-            {/* Header Modal */}
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-[#FF512F]/10 to-[#F97316]/10">
               <div>
                 <h3 className="text-base sm:text-lg font-extrabold text-[#EA580C]">
@@ -1114,10 +1661,8 @@ export default function Index() {
               </button>
             </div>
 
-            {/* Body Modal */}
             <div className="p-5 space-y-4">
               {purchaseResult ? (
-                /* Kết quả sau khi thanh toán thành công */
                 <div className="space-y-4">
                   <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-start gap-3">
                     <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
@@ -1181,7 +1726,6 @@ export default function Index() {
                   </div>
                 </div>
               ) : (
-                /* Form xem chi tiết & xác nhận mua */
                 <form onSubmit={handleCheckout} className="space-y-4">
                   <div className="flex flex-col sm:flex-row gap-4">
                     <img
@@ -1211,7 +1755,6 @@ export default function Index() {
                   </div>
 
                   {activeProduct.product_type === "boost" ? (
-                    /* Form thông tin acc khách gửi cày thuê */
                     <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
@@ -1267,7 +1810,6 @@ export default function Index() {
                       </div>
                     </div>
                   ) : (
-                    /* Chọn số lượng & Mã giảm giá cho sản phẩm Account */
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                       <div>
                         <label className="block text-xs font-bold mb-1">
@@ -1357,71 +1899,6 @@ export default function Index() {
                   </div>
                 </form>
               )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 8. MODAL CHUYỂN KHOẢN NGÂN HÀNG / QR AUTO 24/7 */}
-      {showBankModal && (
-        <div
-          onClick={() => setShowBankModal(false)}
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-md rounded-2xl border p-5 shadow-2xl space-y-4 ${
-              darkMode
-                ? "bg-slate-900 border-slate-800 text-slate-100"
-                : "bg-white border-slate-100 text-slate-800"
-            }`}
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-extrabold text-[#EA580C]">
-                Chuyển Khoản Ngân Hàng Auto 24/7
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowBankModal(false)}
-                className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2.5 text-xs sm:text-sm">
-              <div className="p-3 rounded-xl bg-orange-50/70 dark:bg-slate-800 flex items-center justify-between">
-                <span className="text-slate-500">Ngân hàng:</span>
-                <span className="font-extrabold">MB Bank (Quân Đội)</span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-orange-50/70 dark:bg-slate-800 flex items-center justify-between">
-                <span className="text-slate-500">Nội dung bắt buộc:</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopy(userTransferCode, "nội dung chuyển khoản")
-                  }
-                  className="inline-flex items-center gap-1.5 font-extrabold text-[#DC2626]"
-                >
-                  <span>{userTransferCode}</span>
-                  {copiedField === "nội dung chuyển khoản" ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Link
-                to="/nap-tien"
-                onClick={() => setShowBankModal(false)}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-xs font-bold shadow-sm"
-              >
-                Mở trang Nạp tiền đầy đủ
-              </Link>
             </div>
           </div>
         </div>
