@@ -8,7 +8,6 @@ import {
   Sun,
   ChevronDown,
   ChevronRight,
-  ChevronLeft,
   Flame,
   User,
   LogOut,
@@ -20,8 +19,11 @@ import {
   CreditCard,
   Copy,
   Check,
-  Eye,
   ShoppingBag,
+  Tag,
+  Shield,
+  Headphones,
+  CheckCircle2,
 } from "lucide-react";
 
 interface Category {
@@ -35,48 +37,47 @@ interface Category {
 interface Product {
   id: string;
   name: string;
-  price: number;
-  original_price: number | null;
-  discount_percent: number | null;
-  sold_count: number | null;
-  stock: number | null;
   description: string | null;
-  category: string | null;
-  category_id: string | null;
+  price: number;
+  stock: number;
+  category: string;
+  status: string;
+  created_at: string;
   image_url: string | null;
-  product_type: string | null;
-  account_availability: string | null;
-  status: string | null;
-  is_active: boolean | null;
-}
-
-interface ProductAccount {
-  id: string;
-  product_id: string;
-  account_code: string;
-  preview_image: string | null;
-  account_note: string | null;
-  custom_price: number | null;
-  status: string | null;
-  is_sold: boolean | null;
+  product_type: "account" | "boost";
+  account_availability: string;
 }
 
 interface Profile {
   id: string;
+  user_id: string;
   display_name: string | null;
+  avatar_url: string | null;
+  balance: number;
+  transfer_code: string | null;
+  recharge_code: string | null;
   username: string | null;
   email: string | null;
-  balance: number | null;
-  total_deposited: number | null;
+  role: string | null;
+  user_role: string | null;
 }
 
 interface RecentPurchase {
-  display_name?: string;
-  username?: string;
-  product_name?: string;
-  title?: string;
-  price?: number;
-  amount?: number;
+  product_name: string;
+  product_category: string;
+  price: number;
+  created_at: string;
+  display_name: string | null;
+  avatar_url: string | null;
+}
+
+interface PurchaseResult {
+  order_code: string;
+  total_price?: number;
+  discount_amount?: number;
+  account_infos?: string[];
+  status?: string;
+  is_boost?: boolean;
 }
 
 const TELCOS = [
@@ -91,14 +92,14 @@ const CARD_AMOUNTS = [
   10000, 20000, 30000, 50000, 100000, 200000, 300000, 500000, 1000000,
 ];
 
-const ACCOUNTS_PER_PAGE = 8;
-
 export default function Index() {
   const navigate = useNavigate();
 
-  // Auth & Profile
+  // Auth & Session
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isCtv, setIsCtv] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
 
@@ -110,7 +111,7 @@ export default function Index() {
   const [recentPurchases, setRecentPurchases] = useState<RecentPurchase[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Nạp thẻ state
+  // Nạp thẻ state (topup_requests)
   const [telco, setTelco] = useState("Viettel");
   const [cardAmount, setCardAmount] = useState("");
   const [cardPin, setCardPin] = useState("");
@@ -121,13 +122,17 @@ export default function Index() {
   const [showBankModal, setShowBankModal] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  // Product & Account Detail Modal
+  // Product Detail & Checkout Modal
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
-  const [productAccounts, setProductAccounts] = useState<ProductAccount[]>([]);
-  const [loadingAccounts, setLoadingAccounts] = useState(false);
-  const [accountPage, setAccountPage] = useState(1);
-  const [previewAccount, setPreviewAccount] = useState<ProductAccount | null>(null);
-  const [buyingId, setBuyingId] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [discountCode, setDiscountCode] = useState("");
+  const [boostUsername, setBoostUsername] = useState("");
+  const [boostPassword, setBoostPassword] = useState("");
+  const [boostNote, setBoostNote] = useState("");
+  const [isPurchasing, setIsPurchasing] = useState(false);
+  const [purchaseResult, setPurchaseResult] = useState<PurchaseResult | null>(
+    null
+  );
 
   useEffect(() => {
     fetchAllData();
@@ -137,10 +142,12 @@ export default function Index() {
       async (_event, session) => {
         if (session?.user) {
           setUser(session.user);
-          fetchProfile(session.user.id);
+          fetchUserSession(session.user.id);
         } else {
           setUser(null);
           setProfile(null);
+          setIsAdmin(false);
+          setIsCtv(false);
         }
       }
     );
@@ -156,17 +163,35 @@ export default function Index() {
     } = await supabase.auth.getUser();
     if (user) {
       setUser(user);
-      fetchProfile(user.id);
+      fetchUserSession(user.id);
     }
   };
 
-  const fetchProfile = async (userId: string) => {
-    const { data } = await supabase
-      .from("profiles")
-      .select("id, display_name, username, email, balance, total_deposited")
-      .eq("id", userId)
-      .single();
-    if (data) setProfile(data as Profile);
+  const fetchUserSession = async (authUserId: string) => {
+    try {
+      const [profileRes, sessionRes] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select(
+            "id, user_id, display_name, avatar_url, balance, transfer_code, recharge_code, username, email, role, user_role"
+          )
+          .eq("user_id", authUserId)
+          .single(),
+        supabase.rpc("get_session_data"),
+      ]);
+
+      if (profileRes.data) {
+        setProfile(profileRes.data as Profile);
+      }
+
+      if (sessionRes.data && typeof sessionRes.data === "object") {
+        const sData = sessionRes.data as Record<string, any>;
+        setIsAdmin(Boolean(sData.is_admin));
+        setIsCtv(Boolean(sData.is_ctv));
+      }
+    } catch (err) {
+      console.error("Lỗi tải thông tin tài khoản:", err);
+    }
   };
 
   const fetchAllData = async () => {
@@ -180,12 +205,12 @@ export default function Index() {
         supabase
           .from("products")
           .select(
-            "id, name, price, original_price, discount_percent, sold_count, stock, description, category, category_id, image_url, product_type, account_availability, status, is_active"
+            "id, name, description, price, stock, category, status, created_at, image_url, product_type, account_availability"
           )
-          .eq("is_active", true)
-          .order("id", { ascending: false }),
+          .eq("status", "active")
+          .order("created_at", { ascending: false }),
         supabase.from("shop_settings").select("key, value"),
-        supabase.rpc("get_recent_purchases"),
+        supabase.rpc("get_recent_purchases", { limit_count: 10 }),
       ]);
 
       if (catRes.data) setCategories(catRes.data as Category[]);
@@ -220,6 +245,7 @@ export default function Index() {
     setTimeout(() => setCopiedField(null), 2000);
   };
 
+  // Gửi yêu cầu nạp thẻ vào bảng topup_requests
   const handleCardDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
@@ -238,17 +264,19 @@ export default function Index() {
 
     setSubmittingCard(true);
     try {
-      const { error } = await (supabase as any).from("card_deposits").insert({
+      const amountNum = Number(cardAmount);
+      const { error } = await supabase.from("topup_requests").insert({
         user_id: user.id,
-        telco,
-        amount: Number(cardAmount),
-        pin: cardPin.trim(),
-        serial: cardSerial.trim(),
+        amount: amountNum,
+        method: `Thẻ cào ${telco}`,
         status: "pending",
+        note: `Nhà mạng: ${telco} | Seri: ${cardSerial.trim()} | Mã thẻ: ${cardPin.trim()}`,
       });
 
       if (error) throw error;
-      toast.success("Đã gửi thẻ lên hệ thống! Vui lòng chờ 1-3 phút.");
+      toast.success(
+        "Đã gửi thẻ lên hệ thống! Vui lòng chờ 1-3 phút để duyệt tự động."
+      );
       setCardPin("");
       setCardSerial("");
     } catch (err: any) {
@@ -258,115 +286,122 @@ export default function Index() {
     }
   };
 
-  const openProductDetail = async (product: Product) => {
+  const openProductModal = (product: Product) => {
     setActiveProduct(product);
-    setAccountPage(1);
-    setLoadingAccounts(true);
-    setProductAccounts([]);
-    try {
-      const { data } = await supabase
-        .from("product_accounts")
-        .select(
-          "id, product_id, account_code, preview_image, account_note, custom_price, status, is_sold"
-        )
-        .eq("product_id", product.id)
-        .eq("is_sold", false)
-        .order("account_code", { ascending: true });
-
-      if (data) {
-        setProductAccounts(data as ProductAccount[]);
-      }
-    } catch (err) {
-      console.error("Lỗi tải danh sách acc:", err);
-    } finally {
-      setLoadingAccounts(false);
-    }
+    setQuantity(1);
+    setDiscountCode("");
+    setBoostUsername("");
+    setBoostPassword("");
+    setBoostNote("");
+    setPurchaseResult(null);
   };
 
-  const handleBuyAccount = async (product: Product, acc?: ProductAccount) => {
+  // Thanh toán qua RPC purchase_product_batch hoặc purchase_boost
+  const handleCheckout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeProduct) return;
+
     if (!user) {
       toast.error("Vui lòng đăng nhập để mua hàng!");
       navigate("/auth");
       return;
     }
 
-    const finalPrice = acc?.custom_price ?? product.price;
-    const currentBalance = profile?.balance ?? 0;
-
-    if (currentBalance < finalPrice) {
-      toast.error(
-        `Số dư không đủ (${currentBalance.toLocaleString("vi-VN")}đ). Vui lòng nạp thêm!`
-      );
-      return;
-    }
-
-    const targetId = acc ? acc.id : product.id;
-    setBuyingId(targetId);
+    setIsPurchasing(true);
     try {
-      if (acc) {
-        const { error: accErr } = await supabase
-          .from("product_accounts")
-          .update({ is_sold: true, status: "sold" })
-          .eq("id", acc.id)
-          .eq("is_sold", false);
-        if (accErr) throw accErr;
+      if (activeProduct.product_type === "boost") {
+        if (!boostUsername.trim() || !boostPassword.trim()) {
+          toast.error("Vui lòng nhập đầy đủ Tài khoản và Mật khẩu Roblox!");
+          setIsPurchasing(false);
+          return;
+        }
+
+        const { data, error } = await supabase.rpc("purchase_boost", {
+          p_user_id: user.id,
+          p_product_id: activeProduct.id,
+          p_username: boostUsername.trim(),
+          p_password: boostPassword.trim(),
+          p_note: boostNote.trim(),
+        });
+
+        if (error) throw error;
+        const res = data as Record<string, any>;
+        if (!res?.success) {
+          toast.error(res?.error || "Đặt đơn cày thuê thất bại!");
+          return;
+        }
+
+        setPurchaseResult({
+          order_code: res.order_code,
+          total_price: activeProduct.price,
+          status: "pending",
+          is_boost: true,
+        });
+        toast.success(`Đặt dịch vụ cày thuê thành công! Mã đơn: ${res.order_code}`);
+      } else {
+        const { data, error } = await supabase.rpc("purchase_product_batch", {
+          p_user_id: user.id,
+          p_product_id: activeProduct.id,
+          p_quantity: quantity,
+          p_discount_code: discountCode.trim() || null,
+        });
+
+        if (error) throw error;
+        const res = data as Record<string, any>;
+        if (!res?.success) {
+          toast.error(res?.error || "Thanh toán thất bại!");
+          return;
+        }
+
+        setPurchaseResult({
+          order_code: res.order_code,
+          total_price: res.total_price,
+          discount_amount: res.discount_amount,
+          account_infos: Array.isArray(res.account_infos)
+            ? res.account_infos
+            : [],
+          status: res.status,
+          is_boost: false,
+        });
+        toast.success(`Mua thành công! Mã đơn: ${res.order_code}`);
       }
 
-      const { error: balErr } = await supabase
-        .from("profiles")
-        .update({ balance: currentBalance - finalPrice })
-        .eq("id", user.id);
-      if (balErr) throw balErr;
-
-      await fetchProfile(user.id);
-      if (acc) {
-        setProductAccounts((prev) => prev.filter((item) => item.id !== acc.id));
-      }
-      toast.success(
-        acc
-          ? `Múc thành công Acc #${acc.account_code}! Kiểm tra tại Lịch sử mua.`
-          : `Đặt mua thành công ${product.name}!`
-      );
+      await Promise.all([fetchUserSession(user.id), fetchAllData()]);
     } catch (err: any) {
       toast.error(err?.message || "Giao dịch thất bại, vui lòng thử lại.");
     } finally {
-      setBuyingId(null);
+      setIsPurchasing(false);
     }
   };
 
   const formatMoney = (val: number | null | undefined) =>
     `${(val ?? 0).toLocaleString("vi-VN")}đ`;
 
-  // Sản phẩm Săn Sale (có giảm giá hoặc nổi bật)
-  const saleProducts = products.filter(
-    (p) => (p.discount_percent ?? 0) > 0 || (p.original_price ?? 0) > p.price
-  );
-  const displaySaleProducts =
-    saleProducts.length > 0 ? saleProducts.slice(0, 5) : products.slice(0, 5);
+  // Sản phẩm Săn Sale (hiển thị 5 sản phẩm nổi bật đầu tiên)
+  const saleProducts = products.slice(0, 5);
 
-  // Lọc sản phẩm theo danh mục đang chọn
+  // Lọc sản phẩm theo danh mục đang chọn (khớp theo name hoặc slug)
+  const selectedCategoryObj = categories.find((c) => c.id === selectedCategory);
   const filteredProducts =
-    selectedCategory === "all"
+    selectedCategory === "all" || !selectedCategoryObj
       ? products
-      : products.filter(
-          (p) =>
-            p.category_id === selectedCategory || p.category === selectedCategory
-        );
-
-  // Phân trang danh sách mã số acc trong modal
-  const totalAccountPages = Math.max(
-    1,
-    Math.ceil(productAccounts.length / ACCOUNTS_PER_PAGE)
-  );
-  const paginatedAccounts = productAccounts.slice(
-    (accountPage - 1) * ACCOUNTS_PER_PAGE,
-    accountPage * ACCOUNTS_PER_PAGE
-  );
+      : products.filter((p) => {
+          const prodCat = (p.category || "").trim().toLowerCase();
+          return (
+            prodCat === selectedCategoryObj.name.trim().toLowerCase() ||
+            prodCat === selectedCategoryObj.slug.trim().toLowerCase()
+          );
+        });
 
   const heroBannerImg =
     shopSettings.hero_banner ||
     shopSettings.banner_url ||
     "https://images.unsplash.com/photo-1614680376593-902f74cf0d41?q=80&w=1400&auto=format&fit=crop";
+
+  const userTransferCode =
+    profile?.transfer_code ||
+    profile?.recharge_code ||
+    "NAP KZ (Đăng nhập để lấy mã)";
 
   return (
     <div
@@ -389,13 +424,11 @@ export default function Index() {
             onClick={() => setSelectedCategory("all")}
             className="flex items-center gap-2.5 group"
           >
-            <div className="relative flex items-center">
-              <div className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FF512F] via-[#F97316] to-[#E11D48] shadow-md shadow-orange-500/20 flex items-center gap-1.5 border border-amber-300/60">
-                <Flame className="w-5 h-5 text-amber-200 fill-amber-200" />
-                <span className="font-black text-sm sm:text-lg tracking-tight text-white drop-shadow">
-                  DICHVUROBLOX4.STORE
-                </span>
-              </div>
+            <div className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FF512F] via-[#F97316] to-[#E11D48] shadow-md shadow-orange-500/20 flex items-center gap-1.5 border border-amber-300/60">
+              <Flame className="w-5 h-5 text-amber-200 fill-amber-200" />
+              <span className="font-black text-sm sm:text-lg tracking-tight text-white drop-shadow">
+                DICHVUROBLOX4.STORE
+              </span>
             </div>
           </Link>
 
@@ -433,7 +466,7 @@ export default function Index() {
                   onClick={() => setShowUserMenu(!showUserMenu)}
                   className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full hover:bg-slate-100/80 dark:hover:bg-slate-800 transition"
                 >
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#FF512F] to-[#F97316] p-0.5 shadow-sm">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#FF512F] to-[#F97316] p-0.5 shadow-sm overflow-hidden">
                     <div className="w-full h-full rounded-full bg-white dark:bg-slate-900 flex items-center justify-center font-bold text-xs text-[#EA580C]">
                       {(
                         profile?.display_name ||
@@ -446,7 +479,7 @@ export default function Index() {
                     </div>
                   </div>
                   <div className="hidden sm:flex flex-col items-start text-left leading-tight">
-                    <span className="text-xs font-bold max-w-[110px] truncate">
+                    <span className="text-xs font-bold max-w-[115px] truncate">
                       {profile?.display_name ||
                         profile?.username ||
                         user.email?.split("@")[0]}
@@ -460,7 +493,7 @@ export default function Index() {
 
                 {showUserMenu && (
                   <div
-                    className={`absolute right-0 mt-2 w-56 rounded-2xl shadow-xl border p-2 z-50 ${
+                    className={`absolute right-0 mt-2 w-60 rounded-2xl shadow-xl border p-2 z-50 ${
                       darkMode
                         ? "bg-slate-900 border-slate-800"
                         : "bg-white border-slate-100"
@@ -474,6 +507,29 @@ export default function Index() {
                         Số dư: {formatMoney(profile?.balance)}
                       </p>
                     </div>
+
+                    {isAdmin && (
+                      <Link
+                        to="/admin"
+                        onClick={() => setShowUserMenu(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#DC2626] bg-red-50/70 hover:bg-red-100/70 mb-1 transition"
+                      >
+                        <Shield className="w-4 h-4" />
+                        Trang Quản Trị (Admin)
+                      </Link>
+                    )}
+
+                    {isCtv && !isAdmin && (
+                      <Link
+                        to="/ctv"
+                        onClick={() => setShowUserMenu(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#EA580C] bg-orange-50/70 hover:bg-orange-100/70 mb-1 transition"
+                      >
+                        <Headphones className="w-4 h-4" />
+                        Trang Cộng Tác Viên
+                      </Link>
+                    )}
+
                     <Link
                       to="/lich-su-mua"
                       onClick={() => setShowUserMenu(false)}
@@ -481,6 +537,14 @@ export default function Index() {
                     >
                       <History className="w-4 h-4 text-[#F97316]" />
                       Lịch sử mua nick
+                    </Link>
+                    <Link
+                      to="/lich-su-cay-thue"
+                      onClick={() => setShowUserMenu(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-orange-50 hover:text-[#EA580C] dark:hover:bg-slate-800 transition"
+                    >
+                      <Flame className="w-4 h-4 text-[#F97316]" />
+                      Lịch sử cày thuê
                     </Link>
                     <Link
                       to="/lich-su-nap"
@@ -532,7 +596,6 @@ export default function Index() {
                   alt="dichvuroblox4.store Banner"
                   className="w-full h-full object-cover object-center"
                 />
-                {/* Lớp phủ chữ nổi nếu dùng ảnh mặc định */}
                 {!shopSettings.hero_banner && !shopSettings.banner_url && (
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent flex flex-col items-center justify-center text-center p-4">
                     <span className="px-3 py-1 rounded-full bg-amber-400/95 text-red-900 font-extrabold text-[11px] sm:text-xs uppercase tracking-wider shadow mb-2">
@@ -548,7 +611,6 @@ export default function Index() {
                   </div>
                 )}
               </div>
-              {/* Dải trắng chân banner */}
               <div
                 className={`h-9 px-4 flex items-center justify-between text-xs ${
                   darkMode
@@ -577,7 +639,6 @@ export default function Index() {
               }`}
             >
               <div>
-                {/* Header Nạp thẻ cào */}
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wide">
                     NẠP THẺ CÀO
@@ -611,7 +672,7 @@ export default function Index() {
                   })}
                 </div>
 
-                {/* Form nhập thẻ */}
+                {/* Form nhập thẻ (gửi vào topup_requests, chiết khấu 20% = nhận 80%) */}
                 <form onSubmit={handleCardDeposit} className="space-y-2.5">
                   <div className="relative">
                     <select
@@ -627,7 +688,7 @@ export default function Index() {
                       {CARD_AMOUNTS.map((amt) => (
                         <option key={amt} value={amt}>
                           {amt.toLocaleString("vi-VN")}đ (Nhận{" "}
-                          {amt.toLocaleString("vi-VN")}đ)
+                          {Math.floor(amt * 0.8).toLocaleString("vi-VN")}đ)
                         </option>
                       ))}
                     </select>
@@ -676,7 +737,7 @@ export default function Index() {
                     CHUYỂN KHOẢN
                   </span>
                   <span className="text-[11px] text-slate-400">
-                    Cộng tiền tự động
+                    Cộng tiền tự động 100%
                   </span>
                 </div>
 
@@ -704,7 +765,7 @@ export default function Index() {
           </div>
         </section>
 
-        {/* 3. THANH CHẠY GIAO DỊCH MỚI */}
+        {/* 3. THANH CHẠY GIAO DỊCH MỚI (RPC get_recent_purchases) */}
         <section
           className={`rounded-xl border px-3.5 py-2 shadow-sm flex items-center gap-3 overflow-hidden ${
             darkMode
@@ -724,43 +785,39 @@ export default function Index() {
                 : [
                     {
                       display_name: "Kiet***",
-                      product_name: "Acc #82118 Tộc V4 Full Gear",
+                      product_name: "Acc #MS-001 Tộc V4 Full Gear",
+                      product_category: "Blox Fruits",
                       price: 200000,
+                      created_at: "",
+                      avatar_url: null,
                     },
                     {
                       display_name: "Hoang***",
-                      product_name: "Acc #82120 100% Trái Lôi",
+                      product_name: "Acc #MS-002 100% Trái Lôi",
+                      product_category: "Blox Fruits",
                       price: 50000,
-                    },
-                    {
-                      display_name: "Tuan***",
-                      product_name: "Acc #82121 Túi Mù 199K",
-                      price: 199000,
+                      created_at: "",
+                      avatar_url: null,
                     },
                   ]
-              ).map((item, idx) => {
-                const buyer =
-                  item.display_name || item.username || "Khách hàng";
-                const title = item.product_name || item.title || "Tài khoản VIP";
-                const money = item.price ?? item.amount ?? 0;
-                return (
-                  <span key={idx} className="inline-flex items-center gap-1.5">
-                    <strong className="text-[#EA580C]">{buyer}</strong>
-                    <span className="text-slate-500">vừa mua</span>
-                    <strong className="font-semibold">{title}</strong>
-                    <span className="text-[#DC2626] font-bold">
-                      ({formatMoney(money)})
-                    </span>
+              ).map((item, idx) => (
+                <span key={idx} className="inline-flex items-center gap-1.5">
+                  <strong className="text-[#EA580C]">
+                    {item.display_name || "Khách hàng"}
+                  </strong>
+                  <span className="text-slate-500">vừa mua</span>
+                  <strong className="font-semibold">{item.product_name}</strong>
+                  <span className="text-[#DC2626] font-bold">
+                    ({formatMoney(item.price)})
                   </span>
-                );
-              })}
+                </span>
+              ))}
             </div>
           </div>
         </section>
 
         {/* 4. BANNER SĂN SALE GIẢM GIÁ NHA ANH EM + SẢN PHẨM SALE */}
         <section className="rounded-2xl overflow-hidden shadow-sm border border-pink-100 dark:border-slate-800 bg-white dark:bg-slate-900">
-          {/* Header Banner Gradient Vàng Cam -> Hồng Đỏ */}
           <div className="relative bg-gradient-to-r from-[#FBBF24] via-[#F97316] to-[#EC4899] px-5 py-4 overflow-hidden">
             <div className="absolute right-0 top-0 bottom-0 w-1/2 bg-gradient-to-l from-[#E11D48]/80 to-transparent skew-x-[-20deg] translate-x-10 pointer-events-none" />
 
@@ -770,7 +827,6 @@ export default function Index() {
                 <span>Săn Sale Giảm Giá Nha Anh Em</span>
               </div>
 
-              {/* Khung giờ trắng bo góc 00:00 - 23:59 */}
               <div className="inline-flex flex-col items-center justify-center bg-white rounded-xl px-6 py-2 shadow-md">
                 <span className="text-[#DC2626] font-black text-base sm:text-lg tracking-tight leading-tight">
                   00:00 - 23:59
@@ -782,7 +838,6 @@ export default function Index() {
             </div>
           </div>
 
-          {/* Lưới sản phẩm Săn Sale viền hồng/đỏ */}
           <div className="p-4">
             {loading ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
@@ -793,16 +848,16 @@ export default function Index() {
                   />
                 ))}
               </div>
-            ) : displaySaleProducts.length === 0 ? (
+            ) : saleProducts.length === 0 ? (
               <div className="py-8 text-center text-sm text-slate-400">
                 Hiện chưa có sản phẩm khuyến mãi nào.
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
-                {displaySaleProducts.map((product) => (
+                {saleProducts.map((product) => (
                   <div
                     key={product.id}
-                    onClick={() => openProductDetail(product)}
+                    onClick={() => openProductModal(product)}
                     className={`group cursor-pointer rounded-xl border-2 border-[#F43F5E]/80 hover:border-[#FF512F] overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-lg ${
                       darkMode ? "bg-slate-900" : "bg-white"
                     }`}
@@ -816,27 +871,19 @@ export default function Index() {
                         alt={product.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      {(product.discount_percent ?? 0) > 0 && (
-                        <span className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-[#DC2626] text-white text-[10px] font-black shadow">
-                          -{product.discount_percent}%
-                        </span>
-                      )}
+                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-[#DC2626] text-white text-[10px] font-black shadow">
+                        {product.product_type === "boost"
+                          ? "Cày thuê"
+                          : `Còn ${product.stock}`}
+                      </span>
                     </div>
                     <div className="p-2.5">
                       <p className="text-xs font-bold line-clamp-1 mb-1 group-hover:text-[#EA580C] transition">
                         {product.name}
                       </p>
-                      <div className="flex items-baseline gap-1.5 flex-wrap">
-                        <span className="text-xs sm:text-sm font-extrabold text-[#DC2626]">
-                          Giá Bán: {formatMoney(product.price)}
-                        </span>
-                        {product.original_price &&
-                          product.original_price > product.price && (
-                            <span className="text-[10px] text-slate-400 line-through">
-                              {formatMoney(product.original_price)}
-                            </span>
-                          )}
-                      </div>
+                      <span className="text-xs sm:text-sm font-extrabold text-[#DC2626]">
+                        Giá Bán: {formatMoney(product.price)}
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -910,7 +957,7 @@ export default function Index() {
           )}
         </section>
 
-        {/* 6. DANH SÁCH TÀI KHOẢN / SẢN PHẨM THEO DANH MỤC */}
+        {/* 6. DANH SÁCH TÀI KHOẢN / DỊCH VỤ THEO DANH MỤC */}
         <section className="space-y-3 pt-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -918,10 +965,7 @@ export default function Index() {
               <h2 className="text-base sm:text-lg font-extrabold uppercase tracking-tight">
                 {selectedCategory === "all"
                   ? "Tất Cả Tài Khoản & Dịch Vụ"
-                  : `Danh mục: ${
-                      categories.find((c) => c.id === selectedCategory)?.name ||
-                      "Đang chọn"
-                    }`}
+                  : `Danh mục: ${selectedCategoryObj?.name || "Đang chọn"}`}
               </h2>
             </div>
             <span className="text-xs font-semibold text-slate-400">
@@ -969,72 +1013,83 @@ export default function Index() {
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-              {filteredProducts.map((product) => (
-                <div
-                  key={product.id}
-                  onClick={() => openProductDetail(product)}
-                  className={`group cursor-pointer rounded-2xl overflow-hidden border transition-all duration-300 hover:-translate-y-1 hover:border-[#FF512F] hover:shadow-lg ${
-                    darkMode
-                      ? "bg-slate-900 border-slate-800"
-                      : "bg-white border-slate-100 shadow-sm"
-                  }`}
-                >
-                  <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
-                    <img
-                      src={
-                        product.image_url ||
-                        "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=600&auto=format&fit=crop"
-                      }
-                      alt={product.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    {(product.discount_percent ?? 0) > 0 && (
+              {filteredProducts.map((product) => {
+                const isBoost = product.product_type === "boost";
+                const isPreOrder =
+                  product.account_availability === "pre_order";
+                const outOfStock = !isBoost && product.stock <= 0;
+
+                return (
+                  <div
+                    key={product.id}
+                    onClick={() => openProductModal(product)}
+                    className={`group cursor-pointer rounded-2xl overflow-hidden border transition-all duration-300 hover:-translate-y-1 hover:border-[#FF512F] hover:shadow-lg ${
+                      darkMode
+                        ? "bg-slate-900 border-slate-800"
+                        : "bg-white border-slate-100 shadow-sm"
+                    }`}
+                  >
+                    <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
+                      <img
+                        src={
+                          product.image_url ||
+                          "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=600&auto=format&fit=crop"
+                        }
+                        alt={product.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
                       <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-[11px] font-extrabold shadow">
-                        Giảm {product.discount_percent}%
+                        {isBoost
+                          ? "Cày thuê"
+                          : isPreOrder
+                          ? "Đặt trước"
+                          : product.category}
                       </span>
-                    )}
-                  </div>
-
-                  <div className="p-3.5 space-y-2.5">
-                    <h3 className="text-xs sm:text-sm font-extrabold line-clamp-2 min-h-[2.5rem] group-hover:text-[#EA580C] transition">
-                      {product.name}
-                    </h3>
-
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Đã bán: {product.sold_count ?? 0}</span>
-                      <span>Kho: {product.stock ?? "Sẵn hàng"}</span>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                      <div>
+                    <div className="p-3.5 space-y-2.5">
+                      <h3 className="text-xs sm:text-sm font-extrabold line-clamp-2 min-h-[2.5rem] group-hover:text-[#EA580C] transition">
+                        {product.name}
+                      </h3>
+
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Loại: {isBoost ? "Dịch vụ" : "Tài khoản"}</span>
+                        <span>
+                          {isBoost
+                            ? "Xử lý nhanh"
+                            : outOfStock
+                            ? "Hết hàng"
+                            : `Kho: ${product.stock}`}
+                        </span>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                         <p className="text-sm sm:text-base font-black text-[#DC2626]">
                           {formatMoney(product.price)}
                         </p>
-                        {product.original_price &&
-                          product.original_price > product.price && (
-                            <p className="text-[11px] text-slate-400 line-through">
-                              {formatMoney(product.original_price)}
-                            </p>
-                          )}
-                      </div>
 
-                      <span className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-xs font-bold shadow-sm group-hover:opacity-95">
-                        Xem chi tiết
-                      </span>
+                        <span className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-xs font-bold shadow-sm group-hover:opacity-95">
+                          {isBoost ? "Đặt ngay" : "Múc bằng ngay"}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
       </main>
 
-      {/* 7. MODAL CHI TIẾT SẢN PHẨM & DANH SÁCH MÃ SỐ ACC (#82118 + MÚC BẰNG NGAY + PHÂN TRANG) */}
+      {/* 7. MODAL CHI TIẾT & THANH TOÁN (TỰ ĐỘNG XỬ LÝ CẢ ACCOUNT & BOOST QUA RPC) */}
       {activeProduct && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div
+          onClick={() => setActiveProduct(null)}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+        >
           <div
-            className={`w-full max-w-4xl rounded-2xl border shadow-2xl overflow-hidden my-auto ${
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden my-auto ${
               darkMode
                 ? "bg-slate-900 border-slate-800 text-slate-100"
                 : "bg-white border-slate-100 text-slate-800"
@@ -1047,8 +1102,7 @@ export default function Index() {
                   {activeProduct.name}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {activeProduct.description ||
-                    "Chọn mã số tài khoản bên dưới hoặc nhấn Múc bằng ngay"}
+                  Danh mục: {activeProduct.category}
                 </p>
               </div>
               <button
@@ -1061,190 +1115,254 @@ export default function Index() {
             </div>
 
             {/* Body Modal */}
-            <div className="p-5 max-h-[78vh] overflow-y-auto space-y-4">
-              {loadingAccounts ? (
-                <div className="py-12 text-center text-sm text-slate-400">
-                  Đang tải danh sách mã số tài khoản...
-                </div>
-              ) : productAccounts.length > 0 ? (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
-                    {paginatedAccounts.map((acc) => {
-                      const accPrice = acc.custom_price ?? activeProduct.price;
-                      return (
-                        <div
-                          key={acc.id}
-                          className={`rounded-2xl border overflow-hidden flex flex-col justify-between transition hover:border-[#FF512F] hover:shadow-md ${
-                            darkMode
-                              ? "bg-slate-800/70 border-slate-700"
-                              : "bg-white border-slate-200"
-                          }`}
-                        >
-                          <div>
-                            <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden">
-                              <img
-                                src={
-                                  acc.preview_image ||
-                                  activeProduct.image_url ||
-                                  "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=600&auto=format&fit=crop"
-                                }
-                                alt={`#${acc.account_code}`}
-                                className="w-full h-full object-cover"
-                              />
-                              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-black/75 text-white text-[11px] font-extrabold">
-                                #{acc.account_code}
-                              </span>
-                              {acc.preview_image && (
-                                <button
-                                  type="button"
-                                  onClick={() => setPreviewAccount(acc)}
-                                  className="absolute bottom-2 right-2 p-1.5 rounded-lg bg-white/90 text-slate-800 hover:bg-white shadow"
-                                  title="Xem ảnh chi tiết"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="p-3">
-                              <p className="text-xs font-extrabold text-[#EA580C]">
-                                Mã số: #{acc.account_code}
-                              </p>
-                              <p className="text-[11px] text-slate-500 line-clamp-2 mt-1 min-h-[2rem]">
-                                {acc.account_note ||
-                                  "Trắng thông tin, giao dịch tự động 24/7"}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="px-3 pb-3 pt-2 border-t border-slate-100 dark:border-slate-700 space-y-2">
-                            <div className="text-sm font-black text-[#DC2626]">
-                              {formatMoney(accPrice)}
-                            </div>
-                            <button
-                              type="button"
-                              disabled={buyingId === acc.id}
-                              onClick={() =>
-                                handleBuyAccount(activeProduct, acc)
-                              }
-                              className="w-full py-2 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] hover:opacity-95 text-white text-xs font-extrabold shadow-sm transition active:scale-95 disabled:opacity-60"
-                            >
-                              {buyingId === acc.id
-                                ? "Đang xử lý..."
-                                : "Múc bằng ngay"}
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
+            <div className="p-5 space-y-4">
+              {purchaseResult ? (
+                /* Kết quả sau khi thanh toán thành công */
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-start gap-3">
+                    <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
+                    <div>
+                      <h4 className="font-extrabold text-sm sm:text-base">
+                        Giao dịch thành công!
+                      </h4>
+                      <p className="text-xs mt-0.5">
+                        Mã đơn hàng:{" "}
+                        <strong className="font-black">
+                          {purchaseResult.order_code}
+                        </strong>
+                      </p>
+                    </div>
                   </div>
 
-                  {/* Phân trang danh sách mã số acc */}
-                  {totalAccountPages > 1 && (
-                    <div className="flex items-center justify-center gap-2 pt-2">
+                  {purchaseResult.account_infos &&
+                  purchaseResult.account_infos.length > 0 ? (
+                    <div className="space-y-2">
+                      <p className="text-xs font-extrabold uppercase text-slate-500">
+                        Thông tin tài khoản đã nhận:
+                      </p>
+                      <div className="p-3.5 rounded-xl bg-slate-900 text-emerald-400 font-mono text-xs space-y-1.5 max-h-48 overflow-y-auto">
+                        {purchaseResult.account_infos.map((info, i) => (
+                          <div key={i}>{info}</div>
+                        ))}
+                      </div>
                       <button
                         type="button"
-                        disabled={accountPage === 1}
                         onClick={() =>
-                          setAccountPage((p) => Math.max(1, p - 1))
-                        }
-                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:border-[#FF512F]"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <span className="text-xs font-bold px-3">
-                        Trang {accountPage} / {totalAccountPages}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={accountPage === totalAccountPages}
-                        onClick={() =>
-                          setAccountPage((p) =>
-                            Math.min(totalAccountPages, p + 1)
+                          handleCopy(
+                            purchaseResult.account_infos!.join("\n"),
+                            "thông tin tài khoản"
                           )
                         }
-                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:border-[#FF512F]"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-50 text-[#EA580C] text-xs font-bold hover:bg-orange-100 transition"
                       >
-                        <ChevronRight className="w-4 h-4" />
+                        <Copy className="w-3.5 h-3.5" />
+                        Sao chép toàn bộ thông tin acc
                       </button>
                     </div>
-                  )}
-                </>
-              ) : (
-                /* Trường hợp gói dịch vụ / sản phẩm mua trực tiếp không chia mã acc lẻ */
-                <div className="flex flex-col sm:flex-row gap-5 items-center">
-                  <img
-                    src={
-                      activeProduct.image_url ||
-                      "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=600&auto=format&fit=crop"
-                    }
-                    alt={activeProduct.name}
-                    className="w-full sm:w-64 aspect-[16/10] object-cover rounded-2xl border border-slate-200"
-                  />
-                  <div className="flex-1 space-y-3">
-                    <h4 className="text-base font-extrabold">
-                      {activeProduct.name}
-                    </h4>
-                    <p className="text-xs sm:text-sm text-slate-500">
-                      {activeProduct.description ||
-                        "Dịch vụ uy tín, xử lý tự động nhanh chóng."}
-                    </p>
-                    <div className="text-xl font-black text-[#DC2626]">
-                      {formatMoney(activeProduct.price)}
+                  ) : (
+                    <div className="p-3.5 rounded-xl bg-orange-50/70 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                      {purchaseResult.is_boost
+                        ? "Đơn cày thuê của bạn đã được ghi nhận. Bạn có thể theo dõi tiến độ tại mục Lịch sử cày thuê."
+                        : "Đơn đặt trước của bạn đang chờ Admin duyệt. Vui lòng kiểm tra mục Lịch sử mua nick."}
                     </div>
+                  )}
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Link
+                      to={
+                        purchaseResult.is_boost
+                          ? "/lich-su-cay-thue"
+                          : "/lich-su-mua"
+                      }
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-xs font-bold"
+                    >
+                      Xem lịch sử đơn hàng
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                /* Form xem chi tiết & xác nhận mua */
+                <form onSubmit={handleCheckout} className="space-y-4">
+                  <div className="flex flex-col sm:flex-row gap-4">
+                    <img
+                      src={
+                        activeProduct.image_url ||
+                        "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=600&auto=format&fit=crop"
+                      }
+                      alt={activeProduct.name}
+                      className="w-full sm:w-52 aspect-[16/10] object-cover rounded-2xl border border-slate-200 dark:border-slate-700 shrink-0"
+                    />
+                    <div className="space-y-2 flex-1">
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line">
+                        {activeProduct.description ||
+                          "Tài khoản / dịch vụ uy tín tại dichvuroblox4.store."}
+                      </p>
+                      <div className="flex items-center gap-3 pt-1">
+                        <span className="text-lg sm:text-xl font-black text-[#DC2626]">
+                          {formatMoney(activeProduct.price)}
+                        </span>
+                        {activeProduct.product_type === "account" && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-orange-50 text-[#EA580C] text-xs font-bold">
+                            Còn {activeProduct.stock} nick
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {activeProduct.product_type === "boost" ? (
+                    /* Form thông tin acc khách gửi cày thuê */
+                    <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold mb-1">
+                            Tài khoản Roblox *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Nhập username Roblox"
+                            value={boostUsername}
+                            onChange={(e) => setBoostUsername(e.target.value)}
+                            className={`w-full rounded-xl border px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-[#FF512F] ${
+                              darkMode
+                                ? "bg-slate-800 border-slate-700"
+                                : "bg-slate-50 border-slate-200"
+                            }`}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold mb-1">
+                            Mật khẩu Roblox *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Nhập mật khẩu"
+                            value={boostPassword}
+                            onChange={(e) => setBoostPassword(e.target.value)}
+                            className={`w-full rounded-xl border px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-[#FF512F] ${
+                              darkMode
+                                ? "bg-slate-800 border-slate-700"
+                                : "bg-slate-50 border-slate-200"
+                            }`}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold mb-1">
+                          Ghi chú cho Admin / CTV (nếu có 2FA, backup code...)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Ví dụ: Đã tắt xác minh 2 bước..."
+                          value={boostNote}
+                          onChange={(e) => setBoostNote(e.target.value)}
+                          className={`w-full rounded-xl border px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-[#FF512F] ${
+                            darkMode
+                              ? "bg-slate-800 border-slate-700"
+                              : "bg-slate-50 border-slate-200"
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    /* Chọn số lượng & Mã giảm giá cho sản phẩm Account */
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div>
+                        <label className="block text-xs font-bold mb-1">
+                          Số lượng mua
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={Math.max(1, Math.min(100, activeProduct.stock))}
+                          value={quantity}
+                          onChange={(e) =>
+                            setQuantity(
+                              Math.max(
+                                1,
+                                Math.min(
+                                  Math.max(1, activeProduct.stock),
+                                  Number(e.target.value) || 1
+                                )
+                              )
+                            )
+                          }
+                          className={`w-full rounded-xl border px-3 py-2 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#FF512F] ${
+                            darkMode
+                              ? "bg-slate-800 border-slate-700"
+                              : "bg-slate-50 border-slate-200"
+                          }`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold mb-1">
+                          Mã giảm giá (nếu có)
+                        </label>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            placeholder="Nhập mã giảm giá..."
+                            value={discountCode}
+                            onChange={(e) =>
+                              setDiscountCode(e.target.value.toUpperCase())
+                            }
+                            className={`w-full rounded-xl border pl-8 pr-3 py-2 text-xs sm:text-sm uppercase focus:outline-none focus:border-[#FF512F] ${
+                              darkMode
+                                ? "bg-slate-800 border-slate-700"
+                                : "bg-slate-50 border-slate-200"
+                            }`}
+                          />
+                          <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                    <div>
+                      <span className="text-xs text-slate-400 block">
+                        Tổng thanh toán dự kiến:
+                      </span>
+                      <span className="text-lg font-black text-[#DC2626]">
+                        {formatMoney(
+                          activeProduct.price *
+                            (activeProduct.product_type === "boost"
+                              ? 1
+                              : quantity)
+                        )}
+                      </span>
+                    </div>
+
                     <button
-                      type="button"
-                      disabled={buyingId === activeProduct.id}
-                      onClick={() => handleBuyAccount(activeProduct)}
-                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-sm font-extrabold shadow-md hover:opacity-95 transition"
+                      type="submit"
+                      disabled={
+                        isPurchasing ||
+                        (activeProduct.product_type === "account" &&
+                          activeProduct.stock <= 0)
+                      }
+                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] hover:opacity-95 text-white text-sm font-extrabold shadow-md transition active:scale-95 disabled:opacity-50"
                     >
                       <ShoppingBag className="w-4 h-4" />
                       <span>
-                        {buyingId === activeProduct.id
-                          ? "Đang thanh toán..."
+                        {isPurchasing
+                          ? "Đang xử lý..."
+                          : activeProduct.product_type === "account" &&
+                            activeProduct.stock <= 0
+                          ? "Đang hết hàng"
                           : "Múc bằng ngay"}
                       </span>
                     </button>
                   </div>
-                </div>
+                </form>
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* 8. MODAL XEM ẢNH CHI TIẾT ACC */}
-      {previewAccount && (
-        <div
-          onClick={() => setPreviewAccount(null)}
-          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-3xl w-full bg-white dark:bg-slate-900 rounded-2xl overflow-hidden shadow-2xl"
-          >
-            <div className="px-4 py-3 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
-              <span className="font-extrabold text-sm text-[#EA580C]">
-                Ảnh chi tiết Acc #{previewAccount.account_code}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPreviewAccount(null)}
-                className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <img
-              src={previewAccount.preview_image || ""}
-              alt={previewAccount.account_code}
-              className="w-full max-h-[75vh] object-contain bg-black"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* 9. MODAL CHUYỂN KHOẢN NGÂN HÀNG / QR AUTO 24/7 */}
+      {/* 8. MODAL CHUYỂN KHOẢN NGÂN HÀNG / QR AUTO 24/7 */}
       {showBankModal && (
         <div
           onClick={() => setShowBankModal(false)}
@@ -1278,24 +1396,16 @@ export default function Index() {
               </div>
 
               <div className="p-3 rounded-xl bg-orange-50/70 dark:bg-slate-800 flex items-center justify-between">
-                <span className="text-slate-500">Nội dung chuyển khoản:</span>
+                <span className="text-slate-500">Nội dung bắt buộc:</span>
                 <button
                   type="button"
                   onClick={() =>
-                    handleCopy(
-                      `NAP ${profile?.username || user?.email?.split("@")[0] || "DICHVUROBLOX4"}`,
-                      "nội dung"
-                    )
+                    handleCopy(userTransferCode, "nội dung chuyển khoản")
                   }
                   className="inline-flex items-center gap-1.5 font-extrabold text-[#DC2626]"
                 >
-                  <span>
-                    NAP{" "}
-                    {profile?.username ||
-                      user?.email?.split("@")[0] ||
-                      "DICHVUROBLOX4"}
-                  </span>
-                  {copiedField === "nội dung" ? (
+                  <span>{userTransferCode}</span>
+                  {copiedField === "nội dung chuyển khoản" ? (
                     <Check className="w-3.5 h-3.5 text-emerald-600" />
                   ) : (
                     <Copy className="w-3.5 h-3.5" />
