@@ -374,7 +374,7 @@ export default function Index() {
         darkMode ? "bg-slate-950 text-slate-100" : "bg-[#F8F9FA] text-slate-800"
       } font-sans antialiased pb-14`}
     >
-      {/* 1. HEADER TINH GỌN GIỐNG MẪU */}
+      {/* 1. HEADER TINH GỌN */}
       <header
         className={`sticky top-0 z-40 border-b shadow-sm transition-colors ${
           darkMode
@@ -383,7 +383,7 @@ export default function Index() {
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          {/* Logo thương hiệu bên trái */}
+          {/* Logo thương hiệu dichvuroblox4.store bên trái */}
           <Link
             to="/"
             onClick={() => setSelectedCategory("all")}
@@ -392,8 +392,8 @@ export default function Index() {
             <div className="relative flex items-center">
               <div className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FF512F] via-[#F97316] to-[#E11D48] shadow-md shadow-orange-500/20 flex items-center gap-1.5 border border-amber-300/60">
                 <Flame className="w-5 h-5 text-amber-200 fill-amber-200" />
-                <span className="font-black text-base sm:text-lg tracking-tight text-white drop-shadow">
-                  SHOPKIETZ.COM
+                <span className="font-black text-sm sm:text-lg tracking-tight text-white drop-shadow">
+                  DICHVUROBLOX4.STORE
                 </span>
               </div>
             </div>
@@ -529,7 +529,7 @@ export default function Index() {
               <div className="relative w-full h-[230px] sm:h-[300px] lg:h-[325px] overflow-hidden bg-gradient-to-br from-rose-500 via-orange-500 to-amber-400">
                 <img
                   src={heroBannerImg}
-                  alt="ShopKietZ Banner"
+                  alt="dichvuroblox4.store Banner"
                   className="w-full h-full object-cover object-center"
                 />
                 {/* Lớp phủ chữ nổi nếu dùng ảnh mặc định */}
@@ -538,8 +538,8 @@ export default function Index() {
                     <span className="px-3 py-1 rounded-full bg-amber-400/95 text-red-900 font-extrabold text-[11px] sm:text-xs uppercase tracking-wider shadow mb-2">
                       SHOP ROBLOX - UY TÍN SỐ 1 VN
                     </span>
-                    <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white drop-shadow-[0_4px_12px_rgba(220,38,38,0.85)]">
-                      SHOPKIETZ.COM
+                    <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white drop-shadow-[0_4px_12px_rgba(220,38,38,0.85)]">
+                      DICHVUROBLOX4.STORE
                     </h1>
                     <p className="text-xs sm:text-sm text-orange-100 font-medium mt-2 max-w-md">
                       {shopSettings.shop_description ||
@@ -548,7 +548,7 @@ export default function Index() {
                   </div>
                 )}
               </div>
-              {/* Dải trắng chân banner giống layout mẫu */}
+              {/* Dải trắng chân banner */}
               <div
                 className={`h-9 px-4 flex items-center justify-between text-xs ${
                   darkMode
@@ -560,7 +560,7 @@ export default function Index() {
                   <ShieldCheck className="w-4 h-4" />
                   Giao dịch tự động 24/7 • Bảo hành 100%
                 </span>
-                <span className="hidden sm:inline text-slate-400">
+                <span className="hidden sm:inline text-slate-400 font-medium">
                   dichvuroblox4.store
                 </span>
               </div>
@@ -704,7 +704,7 @@ export default function Index() {
           </div>
         </section>
 
-        {/* 3. THANH CHẠY GIAO DỊCH MỚI (NẰM NGANG GIỮA HERO & SĂN SALE) */}
+        {/* 3. THANH CHẠY GIAO DỊCH MỚI */}
         <section
           className={`rounded-xl border px-3.5 py-2 shadow-sm flex items-center gap-3 overflow-hidden ${
             darkMode
@@ -760,9 +760,8 @@ export default function Index() {
 
         {/* 4. BANNER SĂN SALE GIẢM GIÁ NHA ANH EM + SẢN PHẨM SALE */}
         <section className="rounded-2xl overflow-hidden shadow-sm border border-pink-100 dark:border-slate-800 bg-white dark:bg-slate-900">
-          {/* Header Banner Gradient Vàng Cam -> Hồng Đỏ giống hệt mẫu */}
+          {/* Header Banner Gradient Vàng Cam -> Hồng Đỏ */}
           <div className="relative bg-gradient-to-r from-[#FBBF24] via-[#F97316] to-[#EC4899] px-5 py-4 overflow-hidden">
-            {/* Họa tiết ánh sáng chéo */}
             <div className="absolute right-0 top-0 bottom-0 w-1/2 bg-gradient-to-l from-[#E11D48]/80 to-transparent skew-x-[-20deg] translate-x-10 pointer-events-none" />
 
             <div className="relative z-10">
@@ -1284,7 +1283,7 @@ export default function Index() {
                   type="button"
                   onClick={() =>
                     handleCopy(
-                      `NAP ${profile?.username || user?.email?.split("@")[0] || "SHOPKIETZ"}`,
+                      `NAP ${profile?.username || user?.email?.split("@")[0] || "DICHVUROBLOX4"}`,
                       "nội dung"
                     )
                   }
@@ -1294,7 +1293,7 @@ export default function Index() {
                     NAP{" "}
                     {profile?.username ||
                       user?.email?.split("@")[0] ||
-                      "SHOPKIETZ"}
+                      "DICHVUROBLOX4"}
                   </span>
                   {copiedField === "nội dung" ? (
                     <Check className="w-3.5 h-3.5 text-emerald-600" />
