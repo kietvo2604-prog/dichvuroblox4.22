@@ -15,20 +15,16 @@ import {
   ShieldCheck,
   X,
   PackageX,
-  Sparkles,
   CreditCard,
   Copy,
   Check,
-  ShoppingBag,
-  Tag,
-  Shield,
-  Headphones,
   CheckCircle2,
   Info,
-  AlertCircle,
   ArrowLeft,
   Building2,
   Zap,
+  Package,
+  ShoppingCart,
 } from "lucide-react";
 
 interface Category {
@@ -501,7 +497,7 @@ export default function Index() {
           );
         });
 
-  // Lấy Logo Shop & Banner từ cột value của bảng shop_settings (không dùng ảnh Unsplash)
+  // Lấy Logo Shop & Banner từ cột value của bảng shop_settings
   const shopLogoUrl = (
     shopSettings.shop_logo ||
     shopSettings.logo_url ||
@@ -1084,7 +1080,7 @@ export default function Index() {
               </section>
             )}
 
-            {/* 5. DANH MỤC GAME & DỊCH VỤ */}
+            {/* 5. DANH MỤC GAME & DỊCH VỤ (ĐÃ CẬP NHẬT GIỐNG ẢNH 2) */}
             <section className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -1103,44 +1099,129 @@ export default function Index() {
                   {[1, 2, 3, 4].map((n) => (
                     <div
                       key={n}
-                      className="h-52 rounded-2xl bg-slate-200/70 dark:bg-slate-800 animate-pulse"
+                      className="h-64 rounded-2xl bg-slate-200/70 dark:bg-slate-800 animate-pulse"
                     />
                   ))}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {categories.map((cat) => (
-                    <div
-                      key={cat.id}
-                      onClick={() => setSelectedCategory(cat.id)}
-                      className={`group rounded-2xl border overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-orange-500/15 ${
-                        darkMode
-                          ? "bg-slate-900 border-slate-800 hover:border-orange-500"
-                          : "bg-white border-slate-100 hover:border-orange-400 shadow-xs"
-                      }`}
-                    >
-                      {/* Nếu chưa có ảnh trong DB thì để khung trống sạch */}
-                      <div className="aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
-                        {cat.image_url && (
-                          <img
-                            src={cat.image_url}
-                            alt={cat.name}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
-                        )}
-                      </div>
+                  {categories.map((cat) => {
+                    // Lọc các sản phẩm thuộc danh mục này để tính số lượng & giá
+                    const catProds = products.filter((p) => {
+                      const prodCat = (p.category || "").trim().toLowerCase();
+                      return (
+                        prodCat === cat.name.trim().toLowerCase() ||
+                        prodCat === cat.slug.trim().toLowerCase()
+                      );
+                    });
 
-                      <div className="p-4">
-                        <h3 className="font-black text-sm sm:text-base uppercase tracking-tight group-hover:text-orange-600 transition-colors">
-                          {cat.name}
-                        </h3>
-                        <p className="text-xs text-slate-400 mt-1 flex items-center gap-1 font-medium">
-                          <span>Nhấn để xem chi tiết</span>
-                          <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                        </p>
+                    // Tổng số nick còn hàng
+                    const totalStock = catProds.reduce(
+                      (sum, p) => sum + (Number(p.stock) || 0),
+                      0
+                    );
+
+                    // Tổng số đã bán (cộng từ cột sold_count nếu có + đơn giao dịch gần đây)
+                    const soldFromCol = catProds.reduce(
+                      (sum, p) => sum + (Number((p as any).sold_count) || 0),
+                      0
+                    );
+                    const soldFromRecent = recentPurchases.filter((r) => {
+                      const rCat = (r.product_category || "")
+                        .trim()
+                        .toLowerCase();
+                      return (
+                        rCat === cat.name.trim().toLowerCase() ||
+                        rCat === cat.slug.trim().toLowerCase()
+                      );
+                    }).length;
+                    const totalSold = soldFromCol + soldFromRecent;
+
+                    // Giá bán thấp nhất trong danh mục & giá gốc gạch ngang
+                    const cheapestProd = [...catProds].sort(
+                      (a, b) => a.price - b.price
+                    )[0];
+                    const price = cheapestProd?.price || 0;
+                    const originalPrice =
+                      Number((cheapestProd as any)?.original_price) ||
+                      (price > 0 ? price * 2 : 0);
+                    const discountPercent =
+                      originalPrice > price && price > 0
+                        ? Math.round(
+                            ((originalPrice - price) / originalPrice) * 100
+                          )
+                        : 50;
+
+                    return (
+                      <div
+                        key={cat.id}
+                        onClick={() => setSelectedCategory(cat.id)}
+                        className={`group rounded-2xl border overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-orange-500/15 ${
+                          darkMode
+                            ? "bg-slate-900 border-slate-800 hover:border-orange-500"
+                            : "bg-white border-slate-100 hover:border-orange-400 shadow-xs"
+                        }`}
+                      >
+                        {/* Khung ảnh + huy hiệu giảm giá -50% */}
+                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                          {price > 0 && (
+                            <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-gradient-to-r from-[#FF512F] to-[#F97316] px-2.5 py-0.5 text-xs font-extrabold text-white shadow-sm">
+                              -{discountPercent}%
+                            </span>
+                          )}
+                          {cat.image_url && (
+                            <img
+                              src={cat.image_url}
+                              alt={cat.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          )}
+                        </div>
+
+                        {/* Phần thông tin giống Ảnh 2 */}
+                        <div className="p-3.5 space-y-2">
+                          {/* 2 pill: Còn ... & Đã múc ... */}
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-400">
+                              <Package className="w-3.5 h-3.5" />
+                              <span>
+                                Còn {totalStock.toLocaleString("vi-VN")}
+                              </span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 dark:bg-blue-950/60 px-2.5 py-0.5 text-blue-700 dark:text-blue-400">
+                              <ShoppingCart className="w-3.5 h-3.5" />
+                              <span>
+                                Đã múc {totalSold.toLocaleString("vi-VN")}
+                              </span>
+                            </span>
+                          </div>
+
+                          {/* Tên danh mục */}
+                          <h3 className="font-extrabold text-sm sm:text-base uppercase line-clamp-2 leading-snug group-hover:text-orange-600 transition-colors">
+                            {cat.name}
+                          </h3>
+
+                          {/* Giá đỏ + Giá gốc gạch ngang */}
+                          {price > 0 ? (
+                            <div className="flex items-baseline gap-2 pt-0.5">
+                              <span className="text-base font-black text-rose-600">
+                                {formatMoney(price)}
+                              </span>
+                              {originalPrice > price && (
+                                <span className="text-xs font-semibold text-slate-400 line-through">
+                                  {formatMoney(originalPrice)}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-xs font-medium text-slate-400 pt-0.5">
+                              Đang cập nhật giá
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
