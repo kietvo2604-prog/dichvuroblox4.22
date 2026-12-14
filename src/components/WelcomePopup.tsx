@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Bell, X, ChevronRight, MessageCircle, Sparkles } from "lucide-react";
 
@@ -12,6 +13,9 @@ const ZALO_URL = "https://zalo.me/0987672604";
 const MESSENGER_URL = "https://m.me/dichvuroblox4";
 
 const WelcomePopup = () => {
+  const location = useLocation();
+  const isHomePage = location.pathname === "/";
+
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("THÔNG BÁO");
   const [supportNote, setSupportNote] = useState(
@@ -20,6 +24,11 @@ const WelcomePopup = () => {
   const [version, setVersion] = useState("1");
 
   useEffect(() => {
+    if (!isHomePage) {
+      setOpen(false);
+      return;
+    }
+
     let active = true;
 
     const loadPopup = async () => {
@@ -74,9 +83,9 @@ const WelcomePopup = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isHomePage]);
 
-  if (!open) return null;
+  if (!isHomePage || !open) return null;
 
   const close = () => setOpen(false);
 
@@ -88,7 +97,8 @@ const WelcomePopup = () => {
   const handleOpenFreeBag = () => {
     setOpen(false);
     const target =
-      document.getElementById("categories-section") || document.querySelector("main");
+      document.getElementById("categories-section") ||
+      document.querySelector("main");
     if (target) {
       target.scrollIntoView({ behavior: "smooth", block: "start" });
     }
