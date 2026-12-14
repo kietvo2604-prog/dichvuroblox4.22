@@ -1050,6 +1050,3 @@ export default function Profile() {
     </div>
   );
 }
-```[cite: 1, 5, 10]
-
-Bạn dán đè toàn bộ code trên vào `src/pages/Profile.tsx` và push lên GitHub nhé — khi bấm **Nạp tiền (Tự động)** ở sidebar hoặc nút **Nạp tiền** trên header đều mở đúng modal giống trang chủ.
