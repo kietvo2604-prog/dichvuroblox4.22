@@ -81,6 +81,7 @@ const AdminShopSettings = () => {
       supabase.from("shop_settings").upsert({ key: "shop_title", value: title, updated_at: now }, { onConflict: "key" }),
       supabase.from("shop_settings").upsert({ key: "shop_description", value: description, updated_at: now }, { onConflict: "key" }),
       supabase.from("shop_settings").upsert({ key: "shop_logo_url", value: logoUrl, updated_at: now }, { onConflict: "key" }),
+      supabase.from("shop_settings").upsert({ key: "shop_logo", value: logoUrl, updated_at: now }, { onConflict: "key" }),
       supabase.from("shop_settings").upsert({ key: "hero_banner", value: bannerUrl, updated_at: now }, { onConflict: "key" }),
       supabase.from("shop_settings").upsert({ key: "welcome_popup_enabled", value: popupEnabled ? "true" : "false", updated_at: now }, { onConflict: "key" }),
       supabase.from("shop_settings").upsert({ key: "welcome_popup_title", value: popupTitle, updated_at: now }, { onConflict: "key" }),
@@ -206,7 +207,7 @@ const AdminShopSettings = () => {
               label=""
             />
             <p className="text-xs text-muted-foreground">
-              Hiển thị ở góc trên cùng của Header.
+              Hiển thị ở góc trên cùng của Header (lưu đồng bộ <code className="text-foreground">shop_logo_url</code> & <code className="text-foreground">shop_logo</code>).
             </p>
             {logoUrl && (
               <div className="pt-1 flex items-center gap-3">
