@@ -1,185 +1,621 @@
-import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import TopBar from "@/components/TopBar";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/contexts/AuthContext";
-import { Mail, Phone, ShieldOff, Loader2, Facebook, Twitter, Youtube, KeyRound } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
+import {
+  User,
+  History,
+  CircleDollarSign,
+  Lock,
+  Moon,
+  Sun,
+  ChevronDown,
+  LogOut,
+  ShieldCheck,
+  Coins,
+  X,
+} from "lucide-react";
 
-const formatVND = (n: number) => (n || 0).toLocaleString("vi-VN") + "đ";
-const fmtDate = (d?: string | null) =>
-  d ? new Date(d).toLocaleString("vi-VN", { hour12: false }).replace(",", "") : "—";
+interface ProfileData {
+  id: string;
+  user_id: string;
+  display_name: string | null;
+  username: string | null;
+  email: string | null;
+  avatar_url: string | null;
+  balance: number;
+  created_at: string | null;
+}
 
-const Profile = () => {
-  const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
-  const navigate = useNavigate();
-  const [profile, setProfile] = useState<Database["public"]["Tables"]["profiles"]["Row"] | null>(null);
-  const [totalTopup, setTotalTopup] = useState(0);
-  const [totalSpent, setTotalSpent] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-
-  useEffect(() => {
-    if (authLoading) return;
-    if (!user) { navigate("/dang-nhap"); return; }
-    (async () => {
-      const { data: p } = await supabase.from("profiles").select("*").eq("user_id", user.id).single();
-      setProfile(p);
-      setFullName(p?.full_name || "");
-      setPhone(p?.phone || "");
-
-      const { data: topups } = await supabase
-        .from("topup_requests").select("amount").eq("user_id", user.id).eq("status", "approved");
-      setTotalTopup(topups?.reduce((sum, topup) => sum + (topup.amount || 0), 0) ?? 0);
-
-      const { data: orders } = await supabase
-        .from("orders").select("price").eq("user_id", user.id);
-      setTotalSpent(orders?.reduce((sum, order) => sum + (order.price || 0), 0) ?? 0);
-
-      setLoading(false);
-    })();
-  }, [user, authLoading, navigate]);
-
-  const handleSave = async () => {
-    if (!user) return;
-    setSaving(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ full_name: fullName, phone, display_name: fullName || profile?.display_name })
-      .eq("user_id", user.id);
-    setSaving(false);
-    if (error) toast({ title: "Lỗi", description: error.message, variant: "destructive" });
-    else toast({ title: " Đã lưu thay đổi" });
-  };
-
-  if (authLoading || loading) {
-    return <div className="min-h-screen bg-background flex items-center justify-center">
-      <Loader2 className="w-8 h-8 animate-spin text-primary" />
-    </div>;
+const getNumericId = (uid: string) => {
+  let num = 100000;
+  for (let i = 0; i < uid.length; i++) {
+    num = (num * 31 + uid.charCodeAt(i)) % 900000;
   }
-  if (!user) return null;
-
-  const username = profile?.username || user.email?.split("@")[0];
-  const balance = profile?.balance || 0;
-
-  return (
-    <div className="min-h-screen bg-background">
-      <TopBar />
-      <Header />
-      <main className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 max-w-6xl">
-        <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-4 sm:gap-5">
-          {/* LEFT — User card */}
-          <div className="bg-card border border-border rounded-xl overflow-hidden neon-card">
-            <div className="bg-gradient-to-br from-blue-500 to-blue-700 p-5 sm:p-6 text-center">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white mx-auto overflow-hidden border-4 border-white/30">
-                <img
-                  src={profile?.avatar_url || "/images/default-avatar.png"}
-                  alt={`Ảnh đại diện của ${username}`}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <h2 className="mt-3 text-white text-xl font-bold">{username}</h2>
-              <p className="text-white/80 text-sm">{formatVND(balance)}</p>
-            </div>
-            <div className="p-4 space-y-3">
-              <div className="flex items-center gap-3 p-2.5 rounded-lg bg-muted/50">
-                <Mail className="w-5 h-5 text-blue-500 shrink-0" />
-                <span className="text-sm text-foreground truncate">{user.email}</span>
-              </div>
-              <div className="flex items-center gap-3 p-2.5 rounded-lg bg-muted/50">
-                <Phone className="w-5 h-5 text-blue-500 shrink-0" />
-                <span className="text-sm text-muted-foreground">{phone || "Chưa cập nhật"}</span>
-              </div>
-              <div className="flex items-center gap-3 p-2.5 rounded-lg bg-muted/50">
-                <ShieldOff className="w-5 h-5 text-blue-500 shrink-0" />
-                <span className="text-sm text-muted-foreground">Đang tắt bảo mật</span>
-              </div>
-              <div className="flex items-center justify-center gap-4 pt-3 border-t border-border">
-                <a href="#" className="p-2 rounded-full bg-muted hover:bg-primary/20 transition-colors"><Facebook className="w-4 h-4 text-blue-500" /></a>
-                <a href="#" className="p-2 rounded-full bg-muted hover:bg-primary/20 transition-colors"><Twitter className="w-4 h-4 text-blue-500" /></a>
-                <a href="#" className="p-2 rounded-full bg-muted hover:bg-primary/20 transition-colors"><Youtube className="w-4 h-4 text-blue-500" /></a>
-              </div>
-              <Link
-                to="/doi-mat-khau"
-                className="w-full mt-2 flex items-center justify-center gap-2 py-2.5 rounded-lg bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20 transition-colors text-sm font-semibold"
-              >
-                <KeyRound className="w-4 h-4" /> Đổi mật khẩu
-              </Link>
-            </div>
-          </div>
-
-          {/* RIGHT */}
-          <div className="space-y-4 sm:space-y-5">
-            {/* Stats */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-4">
-              <div className="bg-card border border-border rounded-xl p-3 sm:p-5 text-center neon-card">
-                <p className="text-sm sm:text-2xl font-bold text-blue-500 break-words">{formatVND(totalTopup)}</p>
-                <p className="text-[11px] sm:text-sm text-muted-foreground mt-1">Tổng tiền nạp</p>
-              </div>
-              <div className="bg-card border border-border rounded-xl p-3 sm:p-5 text-center neon-card">
-                <p className="text-sm sm:text-2xl font-bold text-green-500 break-words">{formatVND(totalSpent)}</p>
-                <p className="text-[11px] sm:text-sm text-muted-foreground mt-1">Số Dư Sử Dụng</p>
-              </div>
-              <div className="bg-card border border-border rounded-xl p-3 sm:p-5 text-center neon-card">
-                <p className="text-sm sm:text-2xl font-bold text-yellow-500 break-words">{formatVND(balance)}</p>
-                <p className="text-[11px] sm:text-sm text-muted-foreground mt-1">Số Dư Hiện Tại</p>
-              </div>
-            </div>
-
-            {/* Info form */}
-            <div className="bg-card border border-border rounded-xl p-4 sm:p-6 neon-card">
-              <h3 className="text-base sm:text-lg font-bold text-foreground mb-4 sm:mb-5">Thông Tin Cá Nhân</h3>
-
-              <div className="space-y-4">
-                {[
-                  { label: "Họ và Tên", value: fullName, onChange: setFullName, placeholder: "Nhập họ và tên" },
-                  { label: "Tên đăng nhập", value: username, disabled: true },
-                  { label: "Số điện thoại", value: phone, onChange: setPhone, placeholder: "Nhập số điện thoại" },
-                  { label: "Địa chỉ Email (*)", value: user.email, disabled: true },
-                  { label: "Thời gian đăng ký", value: fmtDate(user.created_at), disabled: true },
-                  { label: "Đăng nhập gần đây", value: fmtDate(user.last_sign_in_at), disabled: true },
-                ].map((f, i) => (
-                  <div key={i} className="grid grid-cols-1 sm:grid-cols-[180px_1fr] items-center gap-2">
-                    <label className="text-sm text-muted-foreground">{f.label}</label>
-                    <input
-                      value={f.value || ""}
-                      onChange={(e) => f.onChange?.(e.target.value)}
-                      placeholder={f.placeholder}
-                      disabled={f.disabled}
-                      className="bg-muted/50 border border-border rounded-lg py-2.5 px-4 text-sm text-foreground focus:outline-none focus:border-primary transition-colors disabled:text-muted-foreground disabled:cursor-not-allowed"
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 mt-6">
-                <button
-                  onClick={() => navigate("/")}
-                  className="flex-1 sm:flex-none px-6 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-semibold transition-colors"
-                >
-                  Đóng
-                </button>
-                <button
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="flex-1 sm:flex-none px-6 py-2.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm font-semibold disabled:opacity-50 transition-colors"
-                >
-                  {saving ? "Đang lưu..." : "Lưu Thay Đổi"}
-                </button>
-              </div>
-
-            </div>
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </div>
-  );
+  return String(100000 + Math.abs(num));
 };
 
-export default Profile;
+const formatJoinDate = (iso: string | null) => {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
+export default function Profile() {
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [roleLabel, setRoleLabel] = useState<"Thành Viên" | "Admin" | "CTV">(
+    "Thành Viên"
+  );
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isCtv, setIsCtv] = useState(false);
+  const [shopLogoUrl, setShopLogoUrl] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const [darkMode, setDarkMode] = useState(() =>
+    document.documentElement.classList.contains("dark")
+  );
+  const [showUserMenu, setShowUserMenu] = useState(false);
+
+  // Modal thêm / cập nhật email
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [savingEmail, setSavingEmail] = useState(false);
+
+  // Form đổi mật khẩu
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [updatingPass, setUpdatingPass] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+    loadProfileData(user.id);
+  }, [user]);
+
+  const loadProfileData = async (authUserId: string) => {
+    setLoading(true);
+    try {
+      const [profRes, sessionRes, settingsRes] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select(
+            "id, user_id, display_name, username, email, avatar_url, balance, created_at"
+          )
+          .eq("user_id", authUserId)
+          .maybeSingle(),
+        supabase.rpc("get_session_data"),
+        supabase.from("shop_settings").select("key, value"),
+      ]);
+
+      if (profRes.data) {
+        const p = profRes.data as ProfileData;
+        setProfile(p);
+        setNewEmail(p.email || user?.email || "");
+      }
+
+      if (sessionRes.data && typeof sessionRes.data === "object") {
+        const s = sessionRes.data as Record<string, any>;
+        const adminFlag = Boolean(s.is_admin);
+        const ctvFlag = Boolean(s.is_ctv);
+        setIsAdmin(adminFlag);
+        setIsCtv(ctvFlag);
+        if (adminFlag) setRoleLabel("Admin");
+        else if (ctvFlag) setRoleLabel("CTV");
+        else setRoleLabel("Thành Viên");
+      }
+
+      if (settingsRes.data) {
+        const map: Record<string, string> = {};
+        (settingsRes.data as { key: string; value: string }[]).forEach((row) => {
+          map[row.key] = row.value;
+        });
+        setShopLogoUrl(
+          (map.shop_logo || map.logo_url || map.site_logo || "").trim()
+        );
+      }
+    } catch (err) {
+      console.error("Lỗi tải trang thông tin tài khoản:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleDarkMode = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    document.documentElement.classList.toggle("dark", next);
+    document.documentElement.classList.toggle("light", !next);
+  };
+
+  const handleSaveEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newEmail.trim();
+    if (!trimmed || !trimmed.includes("@")) {
+      toast.error("Vui lòng nhập địa chỉ email hợp lệ!");
+      return;
+    }
+
+    setSavingEmail(true);
+    try {
+      const { error: authErr } = await supabase.auth.updateUser({
+        email: trimmed,
+      });
+      if (authErr) throw authErr;
+
+      if (user?.id) {
+        await supabase
+          .from("profiles")
+          .update({ email: trimmed })
+          .eq("user_id", user.id);
+      }
+
+      toast.success(
+        "Đã cập nhật email! Vui lòng kiểm tra hộp thư nếu có yêu cầu xác nhận."
+      );
+      setEmailModalOpen(false);
+      if (user?.id) loadProfileData(user.id);
+    } catch (err: any) {
+      toast.error(err?.message || "Cập nhật email thất bại!");
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password.length < 6) {
+      toast.error("Mật khẩu mới phải có ít nhất 6 ký tự!");
+      return;
+    }
+    if (password !== confirmPassword) {
+      toast.error("Xác nhận mật khẩu mới không khớp!");
+      return;
+    }
+
+    setUpdatingPass(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+
+      toast.success("Đổi mật khẩu thành công!");
+      setPassword("");
+      setConfirmPassword("");
+    } catch (err: any) {
+      toast.error(err?.message || "Đổi mật khẩu thất bại!");
+    } finally {
+      setUpdatingPass(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await signOut();
+    setShowUserMenu(false);
+    navigate("/dang-nhap");
+  };
+
+  if (!user && !loading) {
+    return (
+      <div className="min-h-screen bg-[#F5F6F8] dark:bg-slate-950 flex items-center justify-center p-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 max-w-md w-full text-center space-y-4 shadow-xs">
+          <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+            Bạn chưa đăng nhập
+          </h1>
+          <p className="text-sm text-slate-500">
+            Vui lòng đăng nhập để xem thông tin tài khoản và đổi mật khẩu.
+          </p>
+          <Link
+            to="/dang-nhap"
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-sm font-semibold transition-colors"
+          >
+            Đăng nhập ngay
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const displayAccountName =
+    profile?.display_name ||
+    profile?.username ||
+    profile?.email ||
+    user?.email ||
+    "Tài khoản";
+  const accountId = profile?.id ? getNumericId(profile.id) : user ? getNumericId(user.id) : "—";
+  const currentEmail = profile?.email || user?.email || "";
+  const balanceValue = Number(profile?.balance ?? 0);
+
+  return (
+    <div className="min-h-screen bg-[#F5F6F8] dark:bg-slate-950 text-slate-800 dark:text-slate-100 pb-16">
+      {/* Header giống ảnh mẫu */}
+      <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 shadow-2xs">
+        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2 shrink-0">
+            {shopLogoUrl ? (
+              <img
+                src={shopLogoUrl}
+                alt="DICHVUROBLOX4.STORE"
+                className="h-10 w-auto object-contain"
+              />
+            ) : (
+              <span className="font-black text-base sm:text-lg tracking-tight text-[#DC2626]">
+                DICHVUROBLOX4.STORE
+              </span>
+            )}
+          </Link>
+
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <Link
+              to="/nap-the"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#EC4899] to-[#F43F5E] hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-xs transition-opacity"
+            >
+              <Coins className="w-4 h-4" />
+              <span>Nạp tiền</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              aria-label="Đổi giao diện"
+              className="w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-amber-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            >
+              {darkMode ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
+
+            {user && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowUserMenu(!showUserMenu)}
+                  className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <div className="w-8 h-8 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold">
+                    {profile?.avatar_url &&
+                    !profile.avatar_url.includes("default-avatar.png") ? (
+                      <img
+                        src={profile.avatar_url}
+                        alt={displayAccountName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      displayAccountName.charAt(0).toUpperCase()
+                    )}
+                  </div>
+                  <div className="hidden sm:flex flex-col items-start leading-tight text-left">
+                    <span className="text-xs font-semibold max-w-[110px] truncate">
+                      {displayAccountName}
+                    </span>
+                    <span className="text-[11px] font-bold text-[#DC2626]">
+                      {balanceValue.toLocaleString("vi-VN")} đ
+                    </span>
+                  </div>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+
+                {showUserMenu && (
+                  <div className="absolute right-0 mt-2 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg py-1.5 z-40 text-xs">
+                    <Link
+                      to="/"
+                      onClick={() => setShowUserMenu(false)}
+                      className="block px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium"
+                    >
+                      Trang chủ cửa hàng
+                    </Link>
+                    {(isAdmin || isCtv) && (
+                      <Link
+                        to="/admin"
+                        onClick={() => setShowUserMenu(false)}
+                        className="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold text-amber-600"
+                      >
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>{isAdmin ? "Quản trị Admin" : "Trang CTV"}</span>
+                      </Link>
+                    )}
+                    <Link
+                      to="/lich-su-mua"
+                      onClick={() => setShowUserMenu(false)}
+                      className="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <History className="w-4 h-4 text-slate-400" />
+                      <span>Lịch sử giao dịch</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-2 px-4 py-2 text-left text-[#DC2626] hover:bg-red-50 dark:hover:bg-slate-800 font-semibold border-t border-slate-100 dark:border-slate-800 mt-1 cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Đăng xuất</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Nội dung chính 2 cột giống ảnh mẫu */}
+      <main className="max-w-6xl mx-auto px-4 pt-8">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          {/* Cột trái: Avatar + Menu */}
+          <aside className="md:col-span-3 space-y-4">
+            <div className="flex items-center gap-3 px-1">
+              <div className="w-12 h-12 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-sm font-bold">
+                {profile?.avatar_url &&
+                !profile.avatar_url.includes("default-avatar.png") ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt={displayAccountName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  displayAccountName.charAt(0).toUpperCase()
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                  {displayAccountName}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  ID: {accountId}
+                </p>
+              </div>
+            </div>
+
+            <nav className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-2xs">
+              <button
+                type="button"
+                className="w-full flex items-center gap-2.5 px-4 py-3 bg-[#DC2626] text-white text-xs sm:text-sm font-semibold text-left"
+              >
+                <User className="w-4 h-4 shrink-0" />
+                <span>Thông tin tài khoản</span>
+              </button>
+
+              <Link
+                to="/lich-su-mua"
+                className="w-full flex items-center gap-2.5 px-4 py-3 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border-t border-slate-100 dark:border-slate-800 transition-colors"
+              >
+                <History className="w-4 h-4 shrink-0 text-slate-500" />
+                <span>Lịch sử</span>
+              </Link>
+
+              <Link
+                to="/nap-the"
+                className="w-full flex items-center gap-2.5 px-4 py-3 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border-t border-slate-100 dark:border-slate-800 transition-colors"
+              >
+                <CircleDollarSign className="w-4 h-4 shrink-0 text-slate-500" />
+                <span>Nạp tiền (Tự động)</span>
+              </Link>
+            </nav>
+          </aside>
+
+          {/* Cột phải: Tiêu đề + Thẻ 2 cột Thông tin cá nhân / Đổi mật khẩu */}
+          <section className="md:col-span-9 space-y-4">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
+              Thông tin tài khoản
+            </h1>
+
+            <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/80 dark:border-slate-800 p-5 sm:p-7 shadow-2xs">
+              {loading ? (
+                <div className="py-12 text-center text-sm text-slate-400">
+                  Đang tải thông tin tài khoản...
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-0">
+                  {/* Trái: Thông tin cá nhân */}
+                  <div className="lg:col-span-6 lg:pr-8 lg:border-r lg:border-slate-100 dark:lg:border-slate-800 space-y-5">
+                    <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                      <User className="w-4 h-4 text-slate-600 dark:text-slate-400" />
+                      <span>Thông tin cá nhân</span>
+                    </h2>
+
+                    <div className="space-y-4 text-xs sm:text-sm">
+                      <div className="grid grid-cols-12 items-center gap-2">
+                        <span className="col-span-5 text-slate-700 dark:text-slate-300 font-medium">
+                          ID
+                        </span>
+                        <span className="col-span-7 font-bold text-slate-900 dark:text-slate-100">
+                          {accountId}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-12 items-center gap-2">
+                        <span className="col-span-5 text-slate-700 dark:text-slate-300 font-medium">
+                          Tên tài khoản
+                        </span>
+                        <span className="col-span-7 font-semibold text-[#DC2626] break-all">
+                          {displayAccountName}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-12 items-center gap-2">
+                        <span className="col-span-5 text-slate-700 dark:text-slate-300 font-medium">
+                          Email
+                        </span>
+                        <div className="col-span-7 flex flex-wrap items-center gap-2">
+                          {currentEmail ? (
+                            <>
+                              <span className="text-xs font-medium text-slate-700 dark:text-slate-300 break-all">
+                                {currentEmail}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setNewEmail(currentEmail);
+                                  setEmailModalOpen(true);
+                                }}
+                                className="px-2.5 py-1 rounded bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[11px] font-bold uppercase cursor-pointer"
+                              >
+                                ĐỔI EMAIL
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNewEmail("");
+                                setEmailModalOpen(true);
+                              }}
+                              className="px-3 py-1 rounded bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold uppercase cursor-pointer"
+                            >
+                              THÊM EMAIL
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-12 items-center gap-2">
+                        <span className="col-span-5 text-slate-700 dark:text-slate-300 font-medium">
+                          Nhóm tài khoản
+                        </span>
+                        <div className="col-span-7">
+                          <span className="inline-block px-2.5 py-0.5 rounded bg-[#0EA5E9] text-white text-xs font-semibold">
+                            {roleLabel}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-12 items-center gap-2">
+                        <span className="col-span-5 text-slate-700 dark:text-slate-300 font-medium">
+                          Ví chính
+                        </span>
+                        <span className="col-span-7 font-bold text-[#DC2626]">
+                          {balanceValue.toLocaleString("vi-VN")}đ
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-12 items-center gap-2">
+                        <span className="col-span-5 text-slate-700 dark:text-slate-300 font-medium">
+                          Ngày tham gia
+                        </span>
+                        <span className="col-span-7 font-bold text-slate-900 dark:text-slate-100">
+                          {formatJoinDate(profile?.created_at ?? null)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Phải: Đổi mật khẩu */}
+                  <div className="lg:col-span-6 lg:pl-8 space-y-5">
+                    <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                      <Lock className="w-4 h-4 text-slate-600 dark:text-slate-400" />
+                      <span>Đổi mật khẩu</span>
+                    </h2>
+
+                    <form onSubmit={handleChangePassword} className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                          Mật khẩu mới
+                        </label>
+                        <input
+                          type="password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Nhập mật khẩu mới..."
+                          className="w-full rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm outline-none focus:border-[#DC2626]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                          Xác nhận mật khẩu mới
+                        </label>
+                        <input
+                          type="password"
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="Nhập lại mật khẩu mới..."
+                          className="w-full rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm outline-none focus:border-[#DC2626]"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={updatingPass}
+                        className="w-full py-2.5 rounded bg-[#DC2626] hover:bg-[#B91C1C] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {updatingPass ? "Đang cập nhật..." : "Cập nhật"}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      </main>
+
+      {/* Modal thêm / đổi email */}
+      {emailModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setEmailModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold uppercase">
+                {currentEmail ? "Đổi địa chỉ email" : "Thêm địa chỉ email"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEmailModalOpen(false)}
+                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEmail} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Địa chỉ Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="example@gmail.com"
+                  className="w-full rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm outline-none focus:border-[#DC2626]"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEmailModalOpen(false)}
+                  className="px-4 py-2 rounded border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEmail}
+                  className="px-4 py-2 rounded bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold cursor-pointer"
+                >
+                  {savingEmail ? "Đang lưu..." : "Lưu email"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
