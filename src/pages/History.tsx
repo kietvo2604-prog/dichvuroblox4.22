@@ -1,69 +1,705 @@
-import { useEffect } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import TopBar from "@/components/TopBar";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Link } from "react-router-dom";
-import { ShoppingBag, Wallet, TrendingUp, Loader2, AlertCircle } from "lucide-react";
+import { toast } from "sonner";
+import {
+  User,
+  History as HistoryIcon,
+  CircleDollarSign,
+  ShoppingCart,
+  Rocket,
+  Coins,
+  CreditCard,
+  FileText,
+  Moon,
+  Sun,
+  ChevronDown,
+  LogOut,
+  ShieldCheck,
+  Copy,
+  Check,
+} from "lucide-react";
 
-const History = () => {
-  const { user, loading: authLoading } = useAuth();
-  const [searchParams] = useSearchParams();
+type HistoryTab = "account" | "boost" | "deposit" | "topup";
+
+interface ProfileData {
+  id: string;
+  user_id: string;
+  display_name: string | null;
+  username: string | null;
+  email: string | null;
+  avatar_url: string | null;
+  balance: number;
+}
+
+interface OrderRow {
+  id: string;
+  order_code: string | null;
+  product_name: string | null;
+  product_category: string | null;
+  price: number | null;
+  account_info: string | null;
+  status: string | null;
+  created_at: string;
+}
+
+interface BoostOrderRow {
+  id: string;
+  order_code: string | null;
+  product_name: string | null;
+  price: number | null;
+  account_username: string | null;
+  status: string | null;
+  admin_note: string | null;
+  created_at: string;
+}
+
+interface TopupRow {
+  id: string;
+  amount: number | null;
+  method: string | null;
+  status: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+const getNumericId = (uid: string) => {
+  let num = 100000;
+  for (let i = 0; i < uid.length; i++) {
+    num = (num * 31 + uid.charCodeAt(i)) % 900000;
+  }
+  return String(100000 + Math.abs(num));
+};
+
+const formatDateTime = (iso: string) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("vi-VN");
+};
+
+const formatMoney = (val: number | null | undefined) =>
+  `${(Number(val) || 0).toLocaleString("vi-VN")}đ`;
+
+export default function History() {
   const navigate = useNavigate();
+  const { user, signOut } = useAuth();
 
-  // Redirect old tab URLs to new pages
+  const [activeTab, setActiveTab] = useState<HistoryTab>("account");
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isCtv, setIsCtv] = useState(false);
+  const [shopLogoUrl, setShopLogoUrl] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const [accountOrders, setAccountOrders] = useState<OrderRow[]>([]);
+  const [depositOrders, setDepositOrders] = useState<OrderRow[]>([]);
+  const [boostOrders, setBoostOrders] = useState<BoostOrderRow[]>([]);
+  const [topupRequests, setTopupRequests] = useState<TopupRow[]>([]);
+
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [darkMode, setDarkMode] = useState(() =>
+    document.documentElement.classList.contains("dark")
+  );
+  const [showUserMenu, setShowUserMenu] = useState(false);
+
   useEffect(() => {
-    const tab = searchParams.get("tab");
-    if (tab === "orders" || tab === "history") navigate("/lich-su-mua", { replace: true });
-    else if (tab === "activity") navigate("/lich-su-nap", { replace: true });
-    else if (tab === "balance") navigate("/bien-dong-so-du", { replace: true });
-  }, [searchParams, navigate]);
+    loadShopLogo();
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+    loadAllHistory(user.id);
+  }, [user]);
 
-  if (authLoading) return <div className="min-h-screen bg-background flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
+  const loadShopLogo = async () => {
+    try {
+      const { data } = await supabase.from("shop_settings").select("key, value");
+      if (data) {
+        const map: Record<string, string> = {};
+        (data as { key: string; value: string }[]).forEach((row) => {
+          map[row.key] = row.value;
+        });
+        setShopLogoUrl(
+          (map.shop_logo || map.logo_url || map.site_logo || "").trim()
+        );
+      }
+    } catch (err) {
+      console.error("Lỗi tải logo:", err);
+    }
+  };
 
-  if (!user) {
+  const loadAllHistory = async (authUserId: string) => {
+    setLoading(true);
+    try {
+      const [profRes, sessionRes, ordRes, boostRes, topupRes] =
+        await Promise.all([
+          supabase
+            .from("profiles")
+            .select(
+              "id, user_id, display_name, username, email, avatar_url, balance"
+            )
+            .eq("user_id", authUserId)
+            .maybeSingle(),
+          supabase.rpc("get_session_data"),
+          supabase
+            .from("orders")
+            .select(
+              "id, order_code, product_name, product_category, price, account_info, status, created_at"
+            )
+            .eq("user_id", authUserId)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("boost_orders")
+            .select(
+              "id, order_code, product_name, price, account_username, status, admin_note, created_at"
+            )
+            .eq("user_id", authUserId)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("topup_requests")
+            .select("id, amount, method, status, note, created_at")
+            .eq("user_id", authUserId)
+            .order("created_at", { ascending: false }),
+        ]);
+
+      if (profRes.data) {
+        setProfile(profRes.data as ProfileData);
+      }
+
+      if (sessionRes.data && typeof sessionRes.data === "object") {
+        const s = sessionRes.data as Record<string, any>;
+        setIsAdmin(Boolean(s.is_admin));
+        setIsCtv(Boolean(s.is_ctv));
+      }
+
+      const allOrders = (ordRes.data as OrderRow[] | null) || [];
+      setAccountOrders(
+        allOrders.filter((o) => {
+          const st = (o.status || "").toLowerCase();
+          const cat = (o.product_category || "").toLowerCase();
+          return !st.includes("deposit") && !st.includes("pre_order") && !cat.includes("cọc");
+        })
+      );
+      setDepositOrders(
+        allOrders.filter((o) => {
+          const st = (o.status || "").toLowerCase();
+          const cat = (o.product_category || "").toLowerCase();
+          return st.includes("deposit") || st.includes("pre_order") || cat.includes("cọc");
+        })
+      );
+
+      setBoostOrders((boostRes.data as BoostOrderRow[] | null) || []);
+      setTopupRequests((topupRes.data as TopupRow[] | null) || []);
+    } catch (err) {
+      console.error("Lỗi tải lịch sử:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleDarkMode = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    document.documentElement.classList.toggle("dark", next);
+    document.documentElement.classList.toggle("light", !next);
+  };
+
+  const handleCopy = (text: string, key: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(key);
+    toast.success("Đã sao chép!");
+    setTimeout(() => setCopiedId(null), 1800);
+  };
+
+  const handleLogout = async () => {
+    await signOut();
+    setShowUserMenu(false);
+    navigate("/dang-nhap");
+  };
+
+  if (!user && !loading) {
     return (
-      <div className="min-h-screen bg-background">
-        <TopBar /><Header />
-        <main className="container mx-auto px-4 py-16 text-center">
-          <AlertCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-muted-foreground mb-4">Vui lòng đăng nhập để xem lịch sử giao dịch.</p>
-          <a href="/dang-nhap" className="inline-block px-6 py-3 gradient-primary text-primary-foreground font-semibold rounded-lg text-sm">Đăng nhập</a>
-        </main>
-        <Footer />
+      <div className="min-h-screen bg-[#F5F6F8] dark:bg-slate-950 flex items-center justify-center p-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 max-w-md w-full text-center space-y-4 shadow-xs">
+          <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+            Bạn chưa đăng nhập
+          </h1>
+          <p className="text-sm text-slate-500">
+            Vui lòng đăng nhập để xem lịch sử múc nick, dịch vụ, cọc nick và nạp tiền.
+          </p>
+          <Link
+            to="/dang-nhap"
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-sm font-semibold transition-colors"
+          >
+            Đăng nhập ngay
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const pages = [
-    { to: "/lich-su-nap", icon: Wallet, title: "Lịch sử nạp tiền", desc: "Xem tất cả giao dịch nạp tiền" },
-    { to: "/lich-su-mua", icon: ShoppingBag, title: "Lịch sử mua hàng", desc: "Xem danh sách tài khoản đã mua" },
-    { to: "/bien-dong-so-du", icon: TrendingUp, title: "Biến động số dư", desc: "Theo dõi chi tiết biến động số dư" },
-  ];
+  const displayAccountName =
+    profile?.display_name ||
+    profile?.username ||
+    profile?.email ||
+    user?.email ||
+    "Tài khoản";
+  const accountId = profile?.id
+    ? getNumericId(profile.id)
+    : user
+    ? getNumericId(user.id)
+    : "—";
+  const balanceValue = Number(profile?.balance ?? 0);
+
+  const emptyMessageMap: Record<HistoryTab, string> = {
+    account: "Bạn chưa có giao dịch múc băng nick nào",
+    boost: "Bạn chưa có giao dịch dịch vụ nào",
+    deposit: "Bạn chưa có giao dịch cọc nick nào",
+    topup: "Bạn chưa có giao dịch nạp tiền nào",
+  };
 
   return (
-    <div className="min-h-screen bg-background">
-      <TopBar /><Header />
-      <main className="container mx-auto px-4 py-8 max-w-4xl space-y-6">
-        <h1 className="font-display text-2xl md:text-3xl font-bold text-primary neon-text text-center">LỊCH SỬ GIAO DỊCH</h1>
-        <p className="text-center text-muted-foreground text-sm">Chọn mục bạn muốn xem</p>
+    <div className="min-h-screen bg-[#F5F6F8] dark:bg-slate-950 text-slate-800 dark:text-slate-100 pb-16">
+      {/* Header */}
+      <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 shadow-2xs">
+        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2 shrink-0">
+            {shopLogoUrl ? (
+              <img
+                src={shopLogoUrl}
+                alt="DICHVUROBLOX4.STORE"
+                className="h-10 w-auto object-contain"
+              />
+            ) : (
+              <span className="font-black text-base sm:text-lg tracking-tight text-[#DC2626]">
+                DICHVUROBLOX4.STORE
+              </span>
+            )}
+          </Link>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          {pages.map((p) => (
-            <Link key={p.to} to={p.to} className="bg-card border border-border rounded-xl p-6 neon-card text-center hover:border-primary/50 transition-all group">
-              <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4 group-hover:bg-primary/20 transition-colors">
-                <p.icon className="w-7 h-7 text-primary" />
-              </div>
-              <h3 className="font-bold text-foreground mb-1">{p.title}</h3>
-              <p className="text-xs text-muted-foreground">{p.desc}</p>
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <Link
+              to="/nap-the"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#EC4899] to-[#F43F5E] hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-xs transition-opacity"
+            >
+              <Coins className="w-4 h-4" />
+              <span>Nạp tiền</span>
             </Link>
-          ))}
+
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              aria-label="Đổi giao diện"
+              className="w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-amber-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            >
+              {darkMode ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
+
+            {user && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowUserMenu(!showUserMenu)}
+                  className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <div className="w-8 h-8 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold">
+                    {profile?.avatar_url &&
+                    !profile.avatar_url.includes("default-avatar.png") ? (
+                      <img
+                        src={profile.avatar_url}
+                        alt={displayAccountName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      displayAccountName.charAt(0).toUpperCase()
+                    )}
+                  </div>
+                  <div className="hidden sm:flex flex-col items-start leading-tight text-left">
+                    <span className="text-xs font-semibold max-w-[110px] truncate">
+                      {displayAccountName}
+                    </span>
+                    <span className="text-[11px] font-bold text-[#DC2626]">
+                      {balanceValue.toLocaleString("vi-VN")} đ
+                    </span>
+                  </div>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+
+                {showUserMenu && (
+                  <div className="absolute right-0 mt-2 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg py-1.5 z-40 text-xs">
+                    <Link
+                      to="/"
+                      onClick={() => setShowUserMenu(false)}
+                      className="block px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium"
+                    >
+                      Trang chủ cửa hàng
+                    </Link>
+                    {(isAdmin || isCtv) && (
+                      <Link
+                        to="/admin"
+                        onClick={() => setShowUserMenu(false)}
+                        className="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold text-amber-600"
+                      >
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>{isAdmin ? "Quản trị Admin" : "Trang CTV"}</span>
+                      </Link>
+                    )}
+                    <Link
+                      to="/tai-khoan"
+                      onClick={() => setShowUserMenu(false)}
+                      className="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <User className="w-4 h-4 text-slate-400" />
+                      <span>Thông tin tài khoản</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-2 px-4 py-2 text-left text-[#DC2626] hover:bg-red-50 dark:hover:bg-slate-800 font-semibold border-t border-slate-100 dark:border-slate-800 mt-1 cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Đăng xuất</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Nội dung chính 2 cột theo ảnh mẫu */}
+      <main className="max-w-6xl mx-auto px-4 pt-8">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          {/* Sidebar trái */}
+          <aside className="md:col-span-3 space-y-4">
+            <div className="flex items-center gap-3 px-1">
+              <div className="w-12 h-12 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-sm font-bold">
+                {profile?.avatar_url &&
+                !profile.avatar_url.includes("default-avatar.png") ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt={displayAccountName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  displayAccountName.charAt(0).toUpperCase()
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                  {displayAccountName}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  ID: {accountId}
+                </p>
+              </div>
+            </div>
+
+            <nav className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-2xs">
+              <Link
+                to="/tai-khoan"
+                className="w-full flex items-center gap-2.5 px-4 py-3 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                <User className="w-4 h-4 shrink-0 text-slate-500" />
+                <span>Thông tin tài khoản</span>
+              </Link>
+
+              <button
+                type="button"
+                className="w-full flex items-center gap-2.5 px-4 py-3 bg-[#DC2626] text-white text-xs sm:text-sm font-semibold text-left border-t border-slate-100 dark:border-slate-800"
+              >
+                <HistoryIcon className="w-4 h-4 shrink-0" />
+                <span>Lịch sử</span>
+              </button>
+
+              <Link
+                to="/nap-the"
+                className="w-full flex items-center gap-2.5 px-4 py-3 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border-t border-slate-100 dark:border-slate-800 transition-colors"
+              >
+                <CircleDollarSign className="w-4 h-4 shrink-0 text-slate-500" />
+                <span>Nạp tiền (Tự động)</span>
+              </Link>
+            </nav>
+          </aside>
+
+          {/* Cột phải: Khung Lịch sử + 4 tab */}
+          <section className="md:col-span-9">
+            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-2xs space-y-5">
+              {/* Tiêu đề Lịch sử */}
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#DC2626]" />
+                <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                  Lịch sử
+                </h1>
+              </div>
+
+              {/* 4 Tab ngang giống ảnh mẫu */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("account")}
+                  className={`flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                    activeTab === "account"
+                      ? "bg-[#111827] text-white shadow-xs"
+                      : "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                      activeTab === "account"
+                        ? "bg-white/15 text-white"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                    }`}
+                  >
+                    <ShoppingCart className="w-3.5 h-3.5" />
+                  </span>
+                  <span>Múc nick</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("boost")}
+                  className={`flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                    activeTab === "boost"
+                      ? "bg-[#111827] text-white shadow-xs"
+                      : "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  <span className="w-6 h-6 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                    <Rocket className="w-3.5 h-3.5" />
+                  </span>
+                  <span>Dịch vụ</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("deposit")}
+                  className={`flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                    activeTab === "deposit"
+                      ? "bg-[#111827] text-white shadow-xs"
+                      : "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  <span className="w-6 h-6 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center">
+                    <Coins className="w-3.5 h-3.5" />
+                  </span>
+                  <span>Cọc nick</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("topup")}
+                  className={`flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                    activeTab === "topup"
+                      ? "bg-[#111827] text-white shadow-xs"
+                      : "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  <span className="w-6 h-6 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <CreditCard className="w-3.5 h-3.5" />
+                  </span>
+                  <span>Nạp tiền</span>
+                </button>
+              </div>
+
+              {/* Nội dung từng tab */}
+              {loading ? (
+                <div className="py-16 text-center text-sm text-slate-400">
+                  Đang tải dữ liệu lịch sử...
+                </div>
+              ) : activeTab === "account" ? (
+                accountOrders.length === 0 ? (
+                  <EmptyHistoryBox message={emptyMessageMap.account} />
+                ) : (
+                  <div className="space-y-3">
+                    {accountOrders.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-extrabold text-[#DC2626]">
+                              {item.order_code || item.id.slice(0, 8)}
+                            </span>
+                            <span className="text-xs text-slate-400">
+                              • {formatDateTime(item.created_at)}
+                            </span>
+                          </div>
+                          <p className="text-sm font-bold">
+                            {item.product_name || "Tài khoản game"}
+                          </p>
+                          {item.account_info && (
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <code className="text-xs bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded font-mono break-all">
+                                {item.account_info}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopy(item.account_info || "", item.id)
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#EA580C] text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                {copiedId === item.id ? (
+                                  <Check className="w-3 h-3" />
+                                ) : (
+                                  <Copy className="w-3 h-3" />
+                                )}
+                                <span>Copy</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="text-left sm:text-right shrink-0">
+                          <p className="text-sm font-black text-[#DC2626]">
+                            {formatMoney(item.price)}
+                          </p>
+                          <span className="inline-block mt-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-semibold">
+                            {item.status || "Hoàn thành"}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : activeTab === "boost" ? (
+                boostOrders.length === 0 ? (
+                  <EmptyHistoryBox message={emptyMessageMap.boost} />
+                ) : (
+                  <div className="space-y-3">
+                    {boostOrders.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-extrabold text-[#DC2626]">
+                              {item.order_code || item.id.slice(0, 8)}
+                            </span>
+                            <span className="text-xs text-slate-400">
+                              • {formatDateTime(item.created_at)}
+                            </span>
+                          </div>
+                          <p className="text-sm font-bold">
+                            {item.product_name || "Dịch vụ cày thuê"}
+                          </p>
+                          {item.account_username && (
+                            <p className="text-xs text-slate-500">
+                              Tài khoản: <b>{item.account_username}</b>
+                            </p>
+                          )}
+                          {item.admin_note && (
+                            <p className="text-xs text-amber-600">
+                              Ghi chú: {item.admin_note}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="text-left sm:text-right shrink-0">
+                          <p className="text-sm font-black text-[#DC2626]">
+                            {formatMoney(item.price)}
+                          </p>
+                          <span className="inline-block mt-1 px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-[11px] font-semibold">
+                            {item.status || "Đang xử lý"}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : activeTab === "deposit" ? (
+                depositOrders.length === 0 ? (
+                  <EmptyHistoryBox message={emptyMessageMap.deposit} />
+                ) : (
+                  <div className="space-y-3">
+                    {depositOrders.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1">
+                          <span className="text-xs font-extrabold text-[#DC2626]">
+                            {item.order_code || item.id.slice(0, 8)}
+                          </span>
+                          <p className="text-sm font-bold">
+                            {item.product_name || "Đơn cọc nick"}
+                          </p>
+                          <p className="text-xs text-slate-400">
+                            {formatDateTime(item.created_at)}
+                          </p>
+                        </div>
+
+                        <div className="text-left sm:text-right shrink-0">
+                          <p className="text-sm font-black text-[#DC2626]">
+                            {formatMoney(item.price)}
+                          </p>
+                          <span className="inline-block mt-1 px-2 py-0.5 rounded bg-amber-100 text-amber-700 text-[11px] font-semibold">
+                            {item.status || "Đã cọc"}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : topupRequests.length === 0 ? (
+                <EmptyHistoryBox message={emptyMessageMap.topup} />
+              ) : (
+                <div className="space-y-3">
+                  {topupRequests.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold">
+                          {item.method || "Nạp tiền"}
+                        </p>
+                        {item.note && (
+                          <p className="text-xs text-slate-500">{item.note}</p>
+                        )}
+                        <p className="text-xs text-slate-400">
+                          {formatDateTime(item.created_at)}
+                        </p>
+                      </div>
+
+                      <div className="text-left sm:text-right shrink-0">
+                        <p className="text-sm font-black text-emerald-600">
+                          +{formatMoney(item.amount)}
+                        </p>
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold">
+                          {item.status || "Đang xử lý"}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
         </div>
       </main>
-      <Footer />
     </div>
   );
-};
+}
 
-export default History;
+function EmptyHistoryBox({ message }: { message: string }) {
+  return (
+    <div className="py-16 px-4 flex flex-col items-center justify-center text-center space-y-3">
+      <div className="w-12 h-12 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-400 flex items-center justify-center">
+        <FileText className="w-6 h-6" />
+      </div>
+      <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400">
+        {message}
+      </p>
+    </div>
+  );
+}
