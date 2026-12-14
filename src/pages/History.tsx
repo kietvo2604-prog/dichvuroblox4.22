@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -19,9 +19,12 @@ import {
   ShieldCheck,
   Copy,
   Check,
+  QrCode,
+  X,
 } from "lucide-react";
 
 type HistoryTab = "account" | "boost" | "deposit" | "topup";
+type TopupModalMode = "select" | "bank" | "card" | null;
 
 interface ProfileData {
   id: string;
@@ -31,6 +34,7 @@ interface ProfileData {
   email: string | null;
   avatar_url: string | null;
   balance: number;
+  transfer_code?: string | null;
 }
 
 interface OrderRow {
@@ -63,6 +67,16 @@ interface TopupRow {
   note: string | null;
   created_at: string;
 }
+
+const CARD_TYPES = [
+  { id: "viettel", name: "Viettel" },
+  { id: "vinaphone", name: "Vinaphone" },
+  { id: "mobifone", name: "Mobifone" },
+  { id: "garena", name: "Garena" },
+  { id: "zing", name: "Zing" },
+];
+
+const DENOMINATIONS = [10000, 20000, 50000, 100000, 200000, 500000, 1000000];
 
 const getNumericId = (uid: string) => {
   let num = 100000;
@@ -103,6 +117,23 @@ export default function History() {
   );
   const [showUserMenu, setShowUserMenu] = useState(false);
 
+  // State modal nạp tiền ngay tại trang Lịch sử
+  const [topupModal, setTopupModal] = useState<TopupModalMode>(null);
+  const [selectedCard, setSelectedCard] = useState("viettel");
+  const [selectedDenom, setSelectedDenom] = useState(100000);
+  const [serial, setSerial] = useState("");
+  const [pin, setPin] = useState("");
+  const [submittingCard, setSubmittingCard] = useState(false);
+
+  const sepayContent = profile?.transfer_code || "VAK000";
+  const sepayQr = useMemo(
+    () =>
+      `https://qr.sepay.vn/img?acc=0987672604&bank=MB&amount=&des=${encodeURIComponent(
+        sepayContent
+      )}`,
+    [sepayContent]
+  );
+
   useEffect(() => {
     loadShopLogo();
     if (!user) {
@@ -137,7 +168,7 @@ export default function History() {
           supabase
             .from("profiles")
             .select(
-              "id, user_id, display_name, username, email, avatar_url, balance"
+              "id, user_id, display_name, username, email, avatar_url, balance, transfer_code"
             )
             .eq("user_id", authUserId)
             .maybeSingle(),
@@ -178,14 +209,22 @@ export default function History() {
         allOrders.filter((o) => {
           const st = (o.status || "").toLowerCase();
           const cat = (o.product_category || "").toLowerCase();
-          return !st.includes("deposit") && !st.includes("pre_order") && !cat.includes("cọc");
+          return (
+            !st.includes("deposit") &&
+            !st.includes("pre_order") &&
+            !cat.includes("cọc")
+          );
         })
       );
       setDepositOrders(
         allOrders.filter((o) => {
           const st = (o.status || "").toLowerCase();
           const cat = (o.product_category || "").toLowerCase();
-          return st.includes("deposit") || st.includes("pre_order") || cat.includes("cọc");
+          return (
+            st.includes("deposit") ||
+            st.includes("pre_order") ||
+            cat.includes("cọc")
+          );
         })
       );
 
@@ -216,6 +255,67 @@ export default function History() {
     await signOut();
     setShowUserMenu(false);
     navigate("/dang-nhap");
+  };
+
+  const openTopupModal = () => {
+    if (!user) {
+      toast.error("Vui lòng đăng nhập để nạp tiền");
+      navigate("/dang-nhap");
+      return;
+    }
+    setTopupModal("select");
+  };
+
+  const handleSubmitCard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const cleanSerial = serial.replace(/\D/g, "");
+    const cleanPin = pin.replace(/\D/g, "");
+    if (!cleanSerial || !cleanPin) {
+      toast.error("Vui lòng nhập đầy đủ số Seri và Mã thẻ");
+      return;
+    }
+
+    setSubmittingCard(true);
+    try {
+      const receivedAmount = Math.round(selectedDenom * 0.8);
+      const { data: inserted, error: insertErr } = await supabase
+        .from("topup_requests")
+        .insert({
+          user_id: user.id,
+          amount: receivedAmount,
+          method: `Thẻ cào ${selectedCard.toUpperCase()} (${selectedDenom.toLocaleString(
+            "vi-VN"
+          )}đ)`,
+          status: "pending",
+          note: `Seri: ${cleanSerial} | PIN: ${cleanPin}`,
+        })
+        .select("id")
+        .single();
+
+      if (insertErr) throw insertErr;
+
+      await supabase.functions.invoke("charge-card", {
+        body: {
+          topup_id: inserted?.id,
+          telco: selectedCard.toUpperCase(),
+          amount: selectedDenom,
+          serial: cleanSerial,
+          code: cleanPin,
+        },
+      });
+
+      toast.success("Đã gửi thẻ cào lên hệ thống xử lý!");
+      setSerial("");
+      setPin("");
+      setTopupModal(null);
+      setActiveTab("topup");
+      loadAllHistory(user.id);
+    } catch (err: any) {
+      toast.error("Gửi thẻ thất bại", { description: err?.message });
+    } finally {
+      setSubmittingCard(false);
+    }
   };
 
   if (!user && !loading) {
@@ -279,13 +379,14 @@ export default function History() {
           </Link>
 
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <Link
-              to="/nap-the"
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#EC4899] to-[#F43F5E] hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-xs transition-opacity"
+            <button
+              type="button"
+              onClick={openTopupModal}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#EC4899] to-[#F43F5E] hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-xs transition-opacity cursor-pointer"
             >
               <Coins className="w-4 h-4" />
               <span>Nạp tiền</span>
-            </Link>
+            </button>
 
             <button
               type="button"
@@ -418,13 +519,14 @@ export default function History() {
                 <span>Lịch sử</span>
               </button>
 
-              <Link
-                to="/nap-the"
-                className="w-full flex items-center gap-2.5 px-4 py-3 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border-t border-slate-100 dark:border-slate-800 transition-colors"
+              <button
+                type="button"
+                onClick={openTopupModal}
+                className="w-full flex items-center gap-2.5 px-4 py-3 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border-t border-slate-100 dark:border-slate-800 transition-colors text-left cursor-pointer"
               >
                 <CircleDollarSign className="w-4 h-4 shrink-0 text-slate-500" />
                 <span>Nạp tiền (Tự động)</span>
-              </Link>
+              </button>
             </nav>
           </aside>
 
@@ -529,7 +631,7 @@ export default function History() {
                               {item.order_code || item.id.slice(0, 8)}
                             </span>
                             <span className="text-xs text-slate-400">
-                              • {formatDateTime(item.created_at)}
+                              - {formatDateTime(item.created_at)}
                             </span>
                           </div>
                           <p className="text-sm font-bold">
@@ -586,7 +688,7 @@ export default function History() {
                               {item.order_code || item.id.slice(0, 8)}
                             </span>
                             <span className="text-xs text-slate-400">
-                              • {formatDateTime(item.created_at)}
+                              - {formatDateTime(item.created_at)}
                             </span>
                           </div>
                           <p className="text-sm font-bold">
@@ -687,6 +789,187 @@ export default function History() {
           </section>
         </div>
       </main>
+
+      {/* Modal Nạp tiền ngay tại trang Lịch sử */}
+      {topupModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                {topupModal !== "select" && (
+                  <button
+                    type="button"
+                    onClick={() => setTopupModal("select")}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    ← Quay lại
+                  </button>
+                )}
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                  {topupModal === "select"
+                    ? "Chọn phương thức nạp tiền"
+                    : topupModal === "bank"
+                    ? "Chuyển khoản MB Bank (QR Auto)"
+                    : "Nạp thẻ cào tự động"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTopupModal(null)}
+                aria-label="Đóng"
+                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {topupModal === "select" && (
+              <div className="grid grid-cols-1 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setTopupModal("bank")}
+                  className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#DC2626] hover:bg-red-50/40 dark:hover:bg-slate-800/70 transition-all text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                      <QrCode className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold">Ngân hàng MB Bank (QR Auto)</p>
+                      <p className="text-xs text-slate-500">Cộng tiền tự động 24/7</p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-[#DC2626]">Chọn →</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTopupModal("card")}
+                  className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#DC2626] hover:bg-red-50/40 dark:hover:bg-slate-800/70 transition-all text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                      <CreditCard className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold">Nạp thẻ cào tự động</p>
+                      <p className="text-xs text-slate-500">Viettel, Vina, Mobi, Garena, Zing</p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-[#DC2626]">Chọn →</span>
+                </button>
+              </div>
+            )}
+
+            {topupModal === "bank" && (
+              <div className="space-y-3 text-xs sm:text-sm">
+                <div className="flex justify-center">
+                  <img
+                    src={sepayQr}
+                    alt="QR chuyển khoản MB Bank"
+                    className="w-44 h-44 rounded-xl border border-slate-200 object-contain bg-white p-1"
+                  />
+                </div>
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/80 p-3 space-y-1.5 border border-slate-200/70 dark:border-slate-700">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Ngân hàng:</span>
+                    <b>MB Bank</b>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">Số tài khoản:</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy("0987672604", "stk")}
+                      className="inline-flex items-center gap-1 font-bold text-[#DC2626] cursor-pointer"
+                    >
+                      <span>0987672604</span>
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Chủ tài khoản:</span>
+                    <b>VO ANH KIET</b>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">Nội dung CK:</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(sepayContent, "nd")}
+                      className="inline-flex items-center gap-1 font-mono font-bold text-[#DC2626] cursor-pointer"
+                    >
+                      <span>{sepayContent}</span>
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {topupModal === "card" && (
+              <form onSubmit={handleSubmitCard} className="space-y-3 text-xs sm:text-sm">
+                <div>
+                  <label className="block font-medium mb-1">Loại thẻ</label>
+                  <select
+                    value={selectedCard}
+                    onChange={(e) => setSelectedCard(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"
+                  >
+                    {CARD_TYPES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium mb-1">Mệnh giá</label>
+                  <select
+                    value={selectedDenom}
+                    onChange={(e) => setSelectedDenom(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"
+                  >
+                    {DENOMINATIONS.map((d) => (
+                      <option key={d} value={d}>
+                        {d.toLocaleString("vi-VN")}đ (Nhận{" "}
+                        {Math.round(d * 0.8).toLocaleString("vi-VN")}đ)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium mb-1">Số Seri</label>
+                  <input
+                    value={serial}
+                    onChange={(e) => setSerial(e.target.value)}
+                    placeholder="Nhập số Seri..."
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium mb-1">Mã thẻ (PIN)</label>
+                  <input
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value)}
+                    placeholder="Nhập mã thẻ..."
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submittingCard}
+                  className="w-full py-2.5 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {submittingCard ? "Đang gửi thẻ..." : "Nạp thẻ ngay"}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
