@@ -116,6 +116,7 @@ const App = () => (
               <Route path="/san-pham/:id" element={<ProductDetail />} />
               <Route path="/danh-muc/:slug" element={<CategoryPage />} />
               <Route path="/faq" element={<FAQ />} />
+              <Route path="/tai-khoan" element={<Profile />} />
               <Route path="/trang-ca-nhan" element={<Profile />} />
               <Route path="/quy-dinh-nap-the" element={<CardRegulations />} />
               <Route path="/chinh-sach-bao-hanh" element={<WarrantyPolicy />} />
