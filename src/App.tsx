@@ -31,6 +31,7 @@ import RobuxAuto from "./pages/RobuxAuto";
 import Referral from "./pages/Referral";
 import ClickSparkle from "./components/ClickSparkle";
 import TopupNotifier from "./components/TopupNotifier";
+import WelcomePopup from "./components/WelcomePopup";
 import KietzBadge from "./components/KietzBadge";
 import PageLoader from "./components/PageLoader";
 import WalkingMascot from "./components/WalkingMascot";
@@ -99,6 +100,7 @@ const App = () => (
           <BrowserRouter>
             <PageLoader />
             <RouteMascot />
+            <WelcomePopup />
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/nap-tien" element={<Navigate to="/nap-the" replace />} />
