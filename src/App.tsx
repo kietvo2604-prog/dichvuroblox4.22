@@ -32,7 +32,6 @@ import Referral from "./pages/Referral";
 import ClickSparkle from "./components/ClickSparkle";
 import TopupNotifier from "./components/TopupNotifier";
 import WelcomePopup from "./components/WelcomePopup";
-import KietzBadge from "./components/KietzBadge";
 import PageLoader from "./components/PageLoader";
 import WalkingMascot from "./components/WalkingMascot";
 
@@ -96,7 +95,6 @@ const App = () => (
           <Sonner />
           <ClickSparkle />
           <TopupNotifier />
-          <KietzBadge />
           <BrowserRouter>
             <PageLoader />
             <RouteMascot />
