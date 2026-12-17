@@ -6,7 +6,8 @@ import { useStorePrefs } from "@/contexts/StorePrefsContext";
 import { supabase } from "@/integrations/supabase/client";
 import { TopRightControls } from "./TopRightControls";
 
-const DEFAULT_AVATAR_URL = "https://www.DichVuRoblox4.store/images/default-avatar.png";
+const DEFAULT_AVATAR_URL =
+  "https://ywgtziyzczxubmqqytpi.supabase.co/storage/v1/object/public/images/1797517866571-fd111tgknv1.png";
 
 type Category = { id: string; name: string; slug: string; image_url: string | null; };
 
@@ -62,12 +63,14 @@ const Header = () => {
 
   useEffect(() => {
     setIsTouch(window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window);
-    supabase.from("shop_settings").select("key,value").in("key", ["shop_logo_url", "shop_hotline", "shop_email"]).then(({ data }) => {
+    supabase.from("shop_settings").select("key,value").in("key", ["shop_logo_url", "shop_logo", "shop_hotline", "shop_email"]).then(({ data }) => {
+      const map: Record<string, string> = {};
       data?.forEach((r) => {
-        if (r.key === "shop_logo_url" && r.value) setLogoUrl(r.value);
-        if (r.key === "shop_hotline" && r.value) setHotline(r.value);
-        if (r.key === "shop_email" && r.value) setEmail(r.value);
+        if (r.value) map[r.key] = r.value;
       });
+      if (map.shop_logo_url || map.shop_logo) setLogoUrl(map.shop_logo_url || map.shop_logo);
+      if (map.shop_hotline) setHotline(map.shop_hotline);
+      if (map.shop_email) setEmail(map.shop_email);
     });
     supabase.from("categories").select("id,name,slug,image_url").order("sort_order").then(({ data }) => {
       setCategories((data as Category[]) || []);
@@ -88,7 +91,9 @@ const Header = () => {
     });
     supabase.from("profiles").select("balance, avatar_url, display_name").eq("user_id", user.id).single().then(({ data }) => {
       setBalance(data?.balance ?? 0);
-      const resolvedAvatar = data?.avatar_url?.trim() || DEFAULT_AVATAR_URL;
+      const rawAvt = data?.avatar_url?.trim() || "";
+      const resolvedAvatar =
+        !rawAvt || rawAvt.includes("default-avatar.png") ? DEFAULT_AVATAR_URL : rawAvt;
       setAvatarUrl(resolvedAvatar);
       setProfileDisplayName(data?.display_name || null);
     });
