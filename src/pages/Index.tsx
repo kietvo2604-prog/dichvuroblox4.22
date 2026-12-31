@@ -25,6 +25,9 @@ import {
   Zap,
   Package,
   ShoppingCart,
+  Clock,
+  Phone,
+  Mail,
 } from "lucide-react";
 
 interface Category {
@@ -82,56 +85,11 @@ interface PurchaseResult {
 }
 
 const CARD_TYPES = [
-  {
-    id: "viettel",
-    apiCode: "VIETTEL",
-    name: "Viettel",
-    color: "text-red-600",
-    serialLengths: [11, 14],
-    codeLengths: [13, 15],
-    serialHint: "11 hoặc 14 số",
-    codeHint: "13 hoặc 15 số",
-  },
-  {
-    id: "vinaphone",
-    apiCode: "VINAPHONE",
-    name: "Vinaphone",
-    color: "text-blue-600",
-    serialLengths: [14],
-    codeLengths: [12, 14],
-    serialHint: "14 số",
-    codeHint: "12 hoặc 14 số",
-  },
-  {
-    id: "mobifone",
-    apiCode: "MOBIFONE",
-    name: "Mobifone",
-    color: "text-sky-600",
-    serialLengths: [15],
-    codeLengths: [12],
-    serialHint: "15 số",
-    codeHint: "12 số",
-  },
-  {
-    id: "garena",
-    apiCode: "GARENA",
-    name: "Garena",
-    color: "text-rose-600",
-    serialLengths: [9],
-    codeLengths: [9],
-    serialHint: "9 số",
-    codeHint: "9 số",
-  },
-  {
-    id: "zing",
-    apiCode: "ZING",
-    name: "Zing",
-    color: "text-orange-600",
-    serialLengths: [9, 10, 12],
-    codeLengths: [9, 10, 12],
-    serialHint: "9 - 12 ký tự",
-    codeHint: "9 - 12 ký tự",
-  },
+  { id: "viettel", apiCode: "VIETTEL", name: "Viettel" },
+  { id: "vinaphone", apiCode: "VINAPHONE", name: "Vinaphone" },
+  { id: "mobifone", apiCode: "MOBIFONE", name: "Mobifone" },
+  { id: "garena", apiCode: "GARENA", name: "Garena" },
+  { id: "zing", apiCode: "ZING", name: "Zing" },
 ];
 
 const CARD_AMOUNTS = [
@@ -172,6 +130,12 @@ export default function Index() {
   const [recentPurchases, setRecentPurchases] = useState<RecentPurchase[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Hero right panel tab
+  const [heroTab, setHeroTab] = useState<"card" | "bank">("card");
+
+  // Flash sale countdown (đếm ngược đến hết giờ hiện tại)
+  const [countdown, setCountdown] = useState({ h: "00", m: "59", s: "59" });
+
   // Hệ thống 3 Modal Nạp Tiền
   const [topupModalStep, setTopupModalStep] = useState<
     "none" | "method" | "card" | "bank"
@@ -196,6 +160,22 @@ export default function Index() {
   const [purchaseResult, setPurchaseResult] = useState<PurchaseResult | null>(
     null
   );
+
+  useEffect(() => {
+    const updateTimer = () => {
+      const now = new Date();
+      const end = new Date(now);
+      end.setHours(23, 59, 59, 999);
+      const diff = Math.max(0, Math.floor((end.getTime() - now.getTime()) / 1000));
+      const h = String(Math.floor(diff / 3600)).padStart(2, "0");
+      const m = String(Math.floor((diff % 3600) / 60)).padStart(2, "0");
+      const s = String(diff % 60).padStart(2, "0");
+      setCountdown({ h, m, s });
+    };
+    updateTimer();
+    const timer = setInterval(updateTimer, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     fetchAllData();
@@ -308,7 +288,6 @@ export default function Index() {
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  // Nội dung chuyển khoản SePay tự động của user hiện tại
   const sepayContent = useMemo(() => {
     return profile?.transfer_code || profile?.recharge_code || "VAK000";
   }, [profile]);
@@ -319,7 +298,6 @@ export default function Index() {
     }&amount=&des=${encodeURIComponent(sepayContent)}`;
   }, [sepayContent]);
 
-  // Gửi thẻ cào
   const handleCardDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
@@ -387,7 +365,6 @@ export default function Index() {
     }
   };
 
-  // Mở modal mua hàng
   const openProductModal = (prod: Product) => {
     setActiveProduct(prod);
     setQuantity(1);
@@ -398,7 +375,6 @@ export default function Index() {
     setPurchaseResult(null);
   };
 
-  // Thanh toán sản phẩm / dịch vụ
   const handlePurchase = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeProduct) return;
@@ -482,9 +458,7 @@ export default function Index() {
     `${(val ?? 0).toLocaleString("vi-VN")}đ`;
 
   const saleProducts = products.slice(0, 5);
-  const selectedCategoryObj = categories.find(
-    (c) => c.id === selectedCategory
-  );
+  const selectedCategoryObj = categories.find((c) => c.id === selectedCategory);
 
   const filteredProducts =
     selectedCategory === "all" || !selectedCategoryObj
@@ -497,7 +471,6 @@ export default function Index() {
           );
         });
 
-  // Lấy Logo Shop & Banner từ cột value của bảng shop_settings
   const shopLogoUrl = (
     shopSettings.shop_logo ||
     shopSettings.logo_url ||
@@ -511,69 +484,109 @@ export default function Index() {
     ""
   ).trim();
 
+  const currentHour = new Date().getHours();
+  const slot1 = `${String(currentHour).padStart(2, "0")}:00`;
+  const slot2 = `${String((currentHour + 1) % 24).padStart(2, "0")}:00`;
+  const slot3 = `${String((currentHour + 2) % 24).padStart(2, "0")}:00`;
+
   return (
     <div
       className={`min-h-screen transition-colors duration-200 ${
-        darkMode
-          ? "bg-slate-950 text-slate-100"
-          : "bg-[#F8F9FA] text-slate-800"
-      } font-sans antialiased pb-14`}
+        darkMode ? "bg-slate-950 text-slate-100" : "bg-[#f5f5f5] text-gray-900"
+      } font-sans antialiased flex flex-col`}
     >
-      {/* 1. HEADER TINH GỌN */}
+      {/* 1. HEADER ĐỎ – TRẮNG 1 TẦNG GỌN NHƯ VIDEO */}
       <header
         className={`sticky top-0 z-40 border-b shadow-sm transition-colors ${
           darkMode
             ? "bg-slate-900 border-slate-800"
-            : "bg-white border-slate-100"
+            : "bg-white border-gray-200"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <Link
             to="/"
             onClick={() => setSelectedCategory("all")}
-            className="flex items-center gap-2.5 group"
+            className="flex items-center gap-2 shrink-0"
           >
             {shopLogoUrl ? (
               <img
                 src={shopLogoUrl}
                 alt="DICHVUROBLOX4.STORE"
-                className="h-10 sm:h-11 w-auto max-w-[210px] object-contain rounded-lg transition-transform duration-200 group-hover:scale-105"
+                className="h-10 w-auto max-w-[190px] object-contain rounded-lg"
               />
             ) : (
-              <div className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FF512F] via-[#F97316] to-[#E11D48] shadow-md shadow-orange-500/20 flex items-center gap-1.5 border border-amber-300/60">
-                <Flame className="w-5 h-5 text-amber-200 fill-amber-200" />
-                <span className="font-black text-sm sm:text-lg tracking-tight text-white drop-shadow">
-                  DICHVUROBLOX4.STORE
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-lg bg-red-600 flex items-center justify-center text-white shadow-sm">
+                  <Flame className="w-5 h-5 fill-white" />
+                </div>
+                <span className="font-black text-base sm:text-lg tracking-tight text-red-600">
+                  DICHVUROBLOX4
                 </span>
               </div>
             )}
           </Link>
 
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <nav className="hidden md:flex items-center gap-1 text-[13px] font-extrabold uppercase tracking-wide">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory("all")}
+              className={`px-3.5 py-2 rounded-lg transition-colors cursor-pointer ${
+                selectedCategory === "all"
+                  ? "text-red-600 bg-red-50 dark:bg-red-950/40"
+                  : "hover:text-red-600"
+              }`}
+            >
+              Trang chủ
+            </button>
             <button
               type="button"
               onClick={() => setTopupModalStep("method")}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#EC4899] to-[#F43F5E] hover:from-[#DB2777] hover:to-[#E11D48] text-white text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95 cursor-pointer"
+              className="px-3.5 py-2 rounded-lg hover:text-red-600 transition-colors cursor-pointer"
+            >
+              Nạp thẻ
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory("all");
+                document
+                  .getElementById("danh-muc-shop")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }}
+              className="px-3.5 py-2 rounded-lg hover:text-red-600 transition-colors cursor-pointer"
+            >
+              Kho acc
+            </button>
+            <Link
+              to="/lich-su-mua"
+              className="px-3.5 py-2 rounded-lg hover:text-red-600 transition-colors"
+            >
+              Đơn hàng
+            </Link>
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTopupModalStep("method")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition-colors cursor-pointer"
             >
               <Coins className="w-4 h-4" />
-              <span>Nạp tiền</span>
+              <span className="hidden sm:inline">Nạp tiền</span>
             </button>
 
             <button
               type="button"
               onClick={() => setDarkMode(!darkMode)}
               title="Đổi giao diện Sáng / Tối"
-              className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors ${
+              className={`w-9 h-9 rounded-lg flex items-center justify-center border transition-colors cursor-pointer ${
                 darkMode
-                  ? "bg-slate-800 border-slate-700 text-amber-400 hover:bg-slate-700"
-                  : "bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200"
+                  ? "bg-slate-800 border-slate-700 text-amber-400"
+                  : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
               }`}
             >
-              {darkMode ? (
-                <Sun className="w-4 h-4" />
-              ) : (
-                <Moon className="w-4 h-4" />
-              )}
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
             {user ? (
@@ -581,13 +594,13 @@ export default function Index() {
                 <button
                   type="button"
                   onClick={() => setShowUserMenu(!showUserMenu)}
-                  className={`flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border transition-all ${
+                  className={`flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
                     darkMode
-                      ? "bg-slate-800 border-slate-700 hover:border-slate-600"
-                      : "bg-white border-slate-200 hover:border-slate-300 shadow-xs"
+                      ? "bg-slate-800 border-slate-700"
+                      : "bg-white border-gray-200 hover:border-red-300"
                   }`}
                 >
-                  <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-orange-500 to-rose-500 text-white font-bold text-xs flex items-center justify-center uppercase overflow-hidden">
+                  <div className="w-7 h-7 rounded-md bg-red-600 text-white font-bold text-xs flex items-center justify-center uppercase overflow-hidden">
                     {profile?.avatar_url &&
                     !profile.avatar_url.includes("default-avatar.png") ? (
                       <img
@@ -607,35 +620,35 @@ export default function Index() {
                     )}
                   </div>
                   <div className="hidden sm:flex flex-col items-start text-left leading-tight">
-                    <span className="text-xs font-bold truncate max-w-[95px]">
+                    <span className="text-[11px] font-extrabold truncate max-w-[90px] uppercase">
                       {profile?.display_name ||
                         profile?.username ||
                         user.email?.split("@")[0]}
                     </span>
-                    <span className="text-[11px] font-extrabold text-rose-500">
+                    <span className="text-[11px] font-black text-red-600 font-mono">
                       {formatMoney(profile?.balance)}
                     </span>
                   </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                  <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
                 </button>
 
                 {showUserMenu && (
                   <div
-                    className={`absolute right-0 mt-2 w-56 rounded-2xl shadow-xl border py-2 z-50 ${
+                    className={`absolute right-0 mt-2 w-56 rounded-xl shadow-xl border py-2 z-50 ${
                       darkMode
                         ? "bg-slate-900 border-slate-800"
-                        : "bg-white border-slate-100"
+                        : "bg-white border-gray-200"
                     }`}
                   >
-                    <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
-                      <p className="text-xs text-slate-400">Số dư hiện tại</p>
-                      <p className="text-sm font-black text-rose-500">
+                    <div className="px-4 py-2 border-b border-gray-100 dark:border-slate-800">
+                      <p className="text-xs text-gray-400">Số dư hiện tại</p>
+                      <p className="text-sm font-black text-red-600">
                         {formatMoney(profile?.balance)}
                       </p>
                       {profile?.transfer_code && (
-                        <p className="text-[11px] text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-gray-400 mt-0.5">
                           Mã nạp:{" "}
-                          <span className="font-bold text-orange-500">
+                          <span className="font-bold text-red-600">
                             {profile.transfer_code}
                           </span>
                         </p>
@@ -646,7 +659,7 @@ export default function Index() {
                       <Link
                         to="/admin"
                         onClick={() => setShowUserMenu(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800"
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-slate-800"
                       >
                         <ShieldCheck className="w-4 h-4" />
                         <span>
@@ -660,25 +673,25 @@ export default function Index() {
                     <Link
                       to="/tai-khoan"
                       onClick={() => setShowUserMenu(false)}
-                      className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+                      className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium hover:bg-gray-50 dark:hover:bg-slate-800"
                     >
-                      <User className="w-4 h-4 text-slate-400" />
+                      <User className="w-4 h-4 text-gray-400" />
                       <span>Thông tin tài khoản</span>
                     </Link>
 
                     <Link
                       to="/lich-su-mua"
                       onClick={() => setShowUserMenu(false)}
-                      className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+                      className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium hover:bg-gray-50 dark:hover:bg-slate-800"
                     >
-                      <History className="w-4 h-4 text-slate-400" />
+                      <History className="w-4 h-4 text-gray-400" />
                       <span>Lịch sử mua hàng</span>
                     </Link>
 
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-slate-800 mt-1 border-t border-slate-100 dark:border-slate-800"
+                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-slate-800 mt-1 border-t border-gray-100 dark:border-slate-800 cursor-pointer"
                     >
                       <LogOut className="w-4 h-4" />
                       <span>Đăng xuất</span>
@@ -689,7 +702,7 @@ export default function Index() {
             ) : (
               <Link
                 to="/dang-nhap"
-                className="px-4 py-1.5 rounded-full bg-slate-900 dark:bg-orange-600 text-white text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity"
+                className="px-4 py-2 rounded-lg bg-gray-900 dark:bg-red-600 text-white text-xs sm:text-sm font-extrabold uppercase tracking-wide hover:opacity-90 transition-opacity"
               >
                 Đăng nhập
               </Link>
@@ -698,32 +711,31 @@ export default function Index() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 pt-5 space-y-6">
-        {/* NẾU ĐANG BẤM VÀO 1 DANH MỤC CỤ THỂ */}
+      <main className="max-w-7xl mx-auto w-full px-4 pt-5 pb-12 space-y-5 flex-1">
+        {/* NẾU ĐANG XEM 1 DANH MỤC CỤ THỂ */}
         {selectedCategory !== "all" && selectedCategoryObj ? (
-          <section className="space-y-5">
+          <section className="space-y-4">
             <div
-              className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs ${
+              className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs ${
                 darkMode
                   ? "bg-slate-900 border-slate-800"
-                  : "bg-white border-slate-100"
+                  : "bg-white border-gray-200"
               }`}
             >
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setSelectedCategory("all")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-100 hover:bg-gray-200 text-gray-800 dark:bg-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Quay lại</span>
                 </button>
-                <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-500">
-                  DANH MỤC
+                <span className="text-xs font-bold uppercase text-gray-400">
+                  Kho acc
                 </span>
               </div>
-
-              <h1 className="text-base sm:text-xl font-black uppercase text-rose-600 tracking-tight">
+              <h1 className="text-base sm:text-xl font-black uppercase text-red-600">
                 {selectedCategoryObj.name}
               </h1>
             </div>
@@ -736,23 +748,26 @@ export default function Index() {
                   return (
                     <div
                       key={prod.id}
-                      className={`group rounded-2xl border overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 hover:shadow-lg ${
+                      className={`group rounded-xl border overflow-hidden flex flex-col justify-between transition-all hover:shadow-md ${
                         darkMode
-                          ? "bg-slate-900 border-slate-800 hover:border-orange-500/60"
-                          : "bg-white border-slate-100 hover:border-orange-300 shadow-xs"
+                          ? "bg-slate-900 border-slate-800 hover:border-red-500/60"
+                          : "bg-white border-gray-200 hover:border-red-400"
                       }`}
                     >
                       <div>
-                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-100 dark:bg-slate-800">
                           {displayImg && (
                             <img
                               src={displayImg}
                               alt={prod.name}
-                              className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
                           )}
-                          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 text-white text-[11px] font-extrabold tracking-wide backdrop-blur-xs">
+                          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 text-white text-[11px] font-extrabold">
                             {getDvrCode(prod.id)}
+                          </span>
+                          <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">
+                            Còn {prod.stock}
                           </span>
                         </div>
 
@@ -760,13 +775,12 @@ export default function Index() {
                           <h3 className="font-extrabold text-xs sm:text-sm uppercase line-clamp-2 min-h-[2.5rem]">
                             {prod.name}
                           </h3>
-
-                          <div className="flex items-center justify-between pt-1">
-                            <span className="text-base font-black text-rose-600">
+                          <div className="flex items-baseline gap-2">
+                            <span className="text-base font-black text-red-600 font-mono">
                               {formatMoney(prod.price)}
                             </span>
-                            <span className="text-[11px] font-semibold text-slate-400">
-                              Còn: {prod.stock}
+                            <span className="text-xs text-gray-400 line-through font-mono">
+                              {formatMoney(prod.price * 2)}
                             </span>
                           </div>
                         </div>
@@ -776,9 +790,9 @@ export default function Index() {
                         <button
                           type="button"
                           onClick={() => openProductModal(prod)}
-                          className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] hover:from-[#E11D48] hover:to-[#EA580C] text-white text-xs sm:text-sm font-extrabold shadow-sm transition-all active:scale-95 cursor-pointer"
+                          className="w-full py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-extrabold uppercase transition-colors cursor-pointer"
                         >
-                          Múc bằng ngay
+                          Mua ngay
                         </button>
                       </div>
                     </div>
@@ -787,26 +801,24 @@ export default function Index() {
               </div>
             ) : (
               <div
-                className={`rounded-3xl border py-14 px-6 text-center max-w-xl mx-auto shadow-xs ${
+                className={`rounded-2xl border py-14 px-6 text-center max-w-xl mx-auto ${
                   darkMode
                     ? "bg-slate-900 border-slate-800"
-                    : "bg-white border-slate-100"
+                    : "bg-white border-gray-200"
                 }`}
               >
-                <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-500 flex items-center justify-center mx-auto mb-4">
+                <div className="w-16 h-16 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4">
                   <PackageX className="w-9 h-9" />
                 </div>
-                <h2 className="text-lg sm:text-xl font-black mb-1.5">
-                  Đang hết hàng
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto mb-6 leading-relaxed">
+                <h2 className="text-lg font-black mb-1.5">Đang hết hàng</h2>
+                <p className="text-xs sm:text-sm text-gray-500 max-w-sm mx-auto mb-5">
                   Danh mục này tạm thời hết tài khoản. Shop đang cập nhật thêm,
                   bạn quay lại sau nhé!
                 </p>
                 <button
                   type="button"
                   onClick={() => setSelectedCategory("all")}
-                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-xs sm:text-sm font-extrabold shadow-sm hover:opacity-95 transition-opacity cursor-pointer"
+                  className="px-6 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-extrabold cursor-pointer"
                 >
                   Xem danh mục khác
                 </button>
@@ -816,16 +828,16 @@ export default function Index() {
         ) : (
           /* TRANG CHỦ CHÍNH */
           <>
-            {/* 2. HERO 2 CỘT */}
-            <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            {/* 2. HERO 2 CỘT (BANNER 65% + FORM NẠP THẺ / CHUYỂN KHOẢN 35%) */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
               <div
-                className={`lg:col-span-7 rounded-2xl overflow-hidden border flex flex-col justify-between shadow-xs ${
+                className={`lg:col-span-8 rounded-xl overflow-hidden border flex flex-col justify-between shadow-xs ${
                   darkMode
                     ? "bg-slate-900 border-slate-800"
-                    : "bg-white border-slate-100"
+                    : "bg-white border-gray-200"
                 }`}
               >
-                <div className="relative flex-1 min-h-[240px] sm:min-h-[290px] w-full bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex items-center justify-center overflow-hidden">
+                <div className="relative flex-1 min-h-[240px] sm:min-h-[300px] w-full bg-gradient-to-br from-red-700 via-red-600 to-orange-600 flex items-center justify-center overflow-hidden">
                   {heroBannerImg ? (
                     <img
                       src={heroBannerImg}
@@ -834,15 +846,15 @@ export default function Index() {
                     />
                   ) : (
                     <div className="px-6 py-10 text-center space-y-3 select-none">
-                      <span className="inline-block px-3.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] sm:text-xs font-black uppercase tracking-wider shadow">
-                        SHOP ROBLOX - UY TÍN SỐ 1 VN
+                      <span className="inline-block px-3.5 py-1 rounded-full bg-amber-300 text-red-900 text-[11px] sm:text-xs font-black uppercase tracking-wider shadow">
+                        SHOP ROBLOX UY TÍN TỰ ĐỘNG 24/7
                       </span>
-                      <h1 className="text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-tight drop-shadow-[0_2px_18px_rgba(255,255,255,0.28)]">
+                      <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight drop-shadow">
                         DICHVUROBLOX4.STORE
                       </h1>
-                      <p className="text-xs sm:text-sm text-slate-200 font-medium max-w-md mx-auto">
-                        Hệ thống bán Acc Roblox &amp; Cày Thuê tự động 24/7 -
-                        Bảo hành uy tín
+                      <p className="text-xs sm:text-sm text-red-50 font-medium max-w-md mx-auto">
+                        Kho Acc Blox Fruits giá rẻ, giao dịch tự động nhận ngay
+                        sau 1 giây - Bảo hành uy tín 100%
                       </p>
                     </div>
                   )}
@@ -852,65 +864,70 @@ export default function Index() {
                   className={`px-4 py-2.5 flex items-center justify-between text-xs border-t ${
                     darkMode
                       ? "bg-slate-900 border-slate-800 text-slate-300"
-                      : "bg-white border-slate-100 text-slate-600"
+                      : "bg-white border-gray-100 text-gray-600"
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 font-bold text-orange-600">
+                  <div className="flex items-center gap-1.5 font-bold text-red-600">
                     <ShieldCheck className="w-4 h-4 shrink-0" />
-                    <span>Giao dịch tự động 24/7 • Bảo hành 100%</span>
+                    <span>Giao dịch tự động 24/7 • Bảo hành uy tín</span>
                   </div>
-                  <span className="text-slate-400 font-medium hidden sm:inline">
+                  <span className="text-gray-400 font-semibold hidden sm:inline">
                     dichvuroblox4.store
                   </span>
                 </div>
               </div>
 
-              {/* Cột phải: Khung Nạp Thẻ Nhanh + Chuyển Khoản */}
+              {/* Cột phải: Card trắng 2 Tab (NẠP THẺ / CHUYỂN KHOẢN) */}
               <div
-                className={`lg:col-span-5 rounded-2xl border p-4 sm:p-5 flex flex-col justify-between shadow-xs ${
+                className={`lg:col-span-4 rounded-xl border overflow-hidden flex flex-col shadow-xs ${
                   darkMode
                     ? "bg-slate-900 border-slate-800"
-                    : "bg-white border-slate-100"
+                    : "bg-white border-gray-200"
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="w-7 h-7 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center">
-                        <CreditCard className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h2 className="text-sm font-black uppercase">
-                          NẠP THẺ CÀO
-                        </h2>
-                        <p className="text-[11px] text-slate-400">
-                          Tự động 1 - 3 phút • Nhận 80% giá trị
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setTopupModalStep("bank")}
-                      className="text-xs font-bold text-rose-500 hover:underline cursor-pointer"
-                    >
-                      Nạp Bank QR →
-                    </button>
-                  </div>
+                <div className="grid grid-cols-2 border-b border-gray-200 dark:border-slate-800 text-xs font-extrabold uppercase">
+                  <button
+                    type="button"
+                    onClick={() => setHeroTab("card")}
+                    className={`py-3 transition-colors cursor-pointer ${
+                      heroTab === "card"
+                        ? "bg-red-600 text-white"
+                        : "hover:text-red-600"
+                    }`}
+                  >
+                    Nạp thẻ cào
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHeroTab("bank")}
+                    className={`py-3 transition-colors cursor-pointer ${
+                      heroTab === "bank"
+                        ? "bg-red-600 text-white"
+                        : "hover:text-red-600"
+                    }`}
+                  >
+                    Chuyển khoản QR
+                  </button>
+                </div>
 
-                  <form onSubmit={handleCardDeposit} className="space-y-2.5">
-                    <div className="grid grid-cols-2 gap-2">
+                {heroTab === "card" ? (
+                  <form
+                    onSubmit={handleCardDeposit}
+                    className="p-4 flex-1 flex flex-col justify-between gap-2.5"
+                  >
+                    <div className="space-y-2.5">
                       <select
                         value={selectedCardId}
                         onChange={(e) => setSelectedCardId(e.target.value)}
-                        className={`w-full rounded-xl border px-3 py-2 text-xs font-bold outline-none focus:border-orange-500 ${
+                        className={`w-full rounded-lg border px-3 py-2.5 text-xs font-bold outline-none focus:border-red-500 ${
                           darkMode
                             ? "bg-slate-800 border-slate-700"
-                            : "bg-slate-50 border-slate-200"
+                            : "bg-gray-50 border-gray-200"
                         }`}
                       >
                         {CARD_TYPES.map((c) => (
                           <option key={c.id} value={c.id}>
-                            Thẻ {c.name}
+                            Nhà mạng: {c.name}
                           </option>
                         ))}
                       </select>
@@ -918,10 +935,10 @@ export default function Index() {
                       <select
                         value={cardAmount}
                         onChange={(e) => setCardAmount(e.target.value)}
-                        className={`w-full rounded-xl border px-3 py-2 text-xs font-bold outline-none focus:border-orange-500 ${
+                        className={`w-full rounded-lg border px-3 py-2.5 text-xs font-bold outline-none focus:border-red-500 ${
                           darkMode
                             ? "bg-slate-800 border-slate-700"
-                            : "bg-slate-50 border-slate-200"
+                            : "bg-gray-50 border-gray-200"
                         }`}
                       >
                         <option value="">-- Chọn mệnh giá --</option>
@@ -931,91 +948,101 @@ export default function Index() {
                           </option>
                         ))}
                       </select>
+
+                      <input
+                        type="text"
+                        placeholder="Nhập số Seri thẻ..."
+                        value={cardSerial}
+                        onChange={(e) => setCardSerial(e.target.value)}
+                        className={`w-full rounded-lg border px-3 py-2.5 text-xs outline-none focus:border-red-500 ${
+                          darkMode
+                            ? "bg-slate-800 border-slate-700"
+                            : "bg-gray-50 border-gray-200"
+                        }`}
+                      />
+
+                      <input
+                        type="text"
+                        placeholder="Nhập mã thẻ (PIN)..."
+                        value={cardPin}
+                        onChange={(e) => setCardPin(e.target.value)}
+                        className={`w-full rounded-lg border px-3 py-2.5 text-xs outline-none focus:border-red-500 ${
+                          darkMode
+                            ? "bg-slate-800 border-slate-700"
+                            : "bg-gray-50 border-gray-200"
+                        }`}
+                      />
                     </div>
-
-                    <input
-                      type="text"
-                      placeholder="Nhập mã thẻ (PIN)..."
-                      value={cardPin}
-                      onChange={(e) => setCardPin(e.target.value)}
-                      className={`w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-orange-500 ${
-                        darkMode
-                          ? "bg-slate-800 border-slate-700"
-                          : "bg-slate-50 border-slate-200"
-                      }`}
-                    />
-
-                    <input
-                      type="text"
-                      placeholder="Nhập số Seri thẻ..."
-                      value={cardSerial}
-                      onChange={(e) => setCardSerial(e.target.value)}
-                      className={`w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-orange-500 ${
-                        darkMode
-                          ? "bg-slate-800 border-slate-700"
-                          : "bg-slate-50 border-slate-200"
-                      }`}
-                    />
 
                     <button
                       type="submit"
                       disabled={submittingCard}
-                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] hover:opacity-95 text-white text-xs font-extrabold uppercase tracking-wide shadow-sm transition-all cursor-pointer disabled:opacity-60"
+                      className="w-full py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-black uppercase tracking-wide shadow-sm transition-colors cursor-pointer disabled:opacity-60"
                     >
-                      {submittingCard ? "Đang gửi thẻ..." : "Nạp Thẻ Ngay"}
+                      {submittingCard ? "Đang gửi thẻ..." : "Nạp thẻ ngay"}
                     </button>
                   </form>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setTopupModalStep("bank")}
-                  className={`mt-3 w-full rounded-xl border p-2.5 flex items-center justify-between text-left transition-colors cursor-pointer ${
-                    darkMode
-                      ? "bg-slate-800/70 border-slate-700 hover:border-orange-500/60"
-                      : "bg-orange-50/70 border-orange-200/80 hover:border-orange-400"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-blue-600 text-white font-black text-xs flex items-center justify-center">
-                      MB
-                    </div>
-                    <div>
-                      <p className="text-xs font-extrabold">
-                        CHUYỂN KHOẢN NGÂN HÀNG
+                ) : (
+                  <div className="p-4 flex-1 flex flex-col items-center justify-between gap-2 text-center">
+                    <img
+                      src={sepayQrUrl}
+                      alt="QR MB Bank"
+                      className="w-36 h-36 object-contain rounded-lg border border-gray-200 bg-white p-1"
+                    />
+                    <div className="w-full space-y-1 text-xs">
+                      <p className="font-bold text-gray-500">
+                        MB Bank •{" "}
+                        <span className="text-gray-900 dark:text-white font-black">
+                          {BANK_INFO.accountNumber}
+                        </span>
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        MB Bank • QR Auto 24/7 (Cộng tiền sau 10s)
-                      </p>
+                      <div className="flex items-center justify-center gap-2">
+                        <span className="px-2.5 py-1 rounded bg-red-50 text-red-600 font-black font-mono">
+                          {sepayContent}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(sepayContent, "Nội dung")}
+                          className="px-2.5 py-1 rounded bg-red-600 text-white font-bold text-[11px] cursor-pointer"
+                        >
+                          Copy
+                        </button>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setTopupModalStep("bank")}
+                      className="w-full py-2 rounded-lg border border-red-600 text-red-600 hover:bg-red-50 text-xs font-extrabold cursor-pointer"
+                    >
+                      Mở phóng to QR
+                    </button>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-orange-500" />
-                </button>
+                )}
               </div>
             </section>
 
-            {/* 3. THANH CHẠY GIAO DỊCH MỚI */}
+            {/* 3. THANH THÔNG BÁO GIAO DỊCH MỚI (MARQUEE) */}
             {recentPurchases.length > 0 && (
               <section
-                className={`rounded-2xl border px-4 py-2.5 flex items-center gap-3 overflow-hidden shadow-xs ${
+                className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-3 overflow-hidden shadow-xs ${
                   darkMode
                     ? "bg-slate-900 border-slate-800"
-                    : "bg-white border-slate-100"
+                    : "bg-white border-gray-200"
                 }`}
               >
-                <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500 text-white text-[11px] font-black uppercase">
+                <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-600 text-white text-[11px] font-black uppercase">
                   <Zap className="w-3.5 h-3.5 fill-white" />
-                  Giao dịch mới
+                  Mới mua
                 </span>
                 <div className="flex-1 overflow-x-auto no-scrollbar flex items-center gap-6 whitespace-nowrap text-xs">
                   {recentPurchases.map((item, idx) => (
                     <span key={idx} className="inline-flex items-center gap-1.5">
-                      <span className="font-bold text-orange-500">
+                      <span className="font-extrabold text-red-600">
                         {item.display_name || "Khách hàng"}
                       </span>
-                      <span className="text-slate-400">vừa mua</span>
+                      <span className="text-gray-400">vừa mua</span>
                       <span className="font-bold">{item.product_name}</span>
-                      <span className="font-extrabold text-rose-500">
+                      <span className="font-black text-red-600 font-mono">
                         ({formatMoney(item.price)})
                       </span>
                     </span>
@@ -1024,18 +1051,51 @@ export default function Index() {
               </section>
             )}
 
-            {/* 4. KHỐI SĂN SALE GIẢM GIÁ */}
+            {/* 4. KHỐI GIỜ VÀNG GIẢM GIÁ (FLASH SALE + ĐẾM NGƯỢC) */}
             {saleProducts.length > 0 && (
-              <section className="rounded-2xl bg-gradient-to-r from-[#F97316] via-[#FB7185] to-[#E11D48] p-4 sm:p-5 text-white shadow-sm space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <section className="rounded-xl bg-gradient-to-r from-red-600 via-red-600 to-orange-500 p-4 sm:p-5 text-white shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <Flame className="w-6 h-6 text-amber-200 fill-amber-200 animate-pulse" />
-                    <h2 className="text-base sm:text-lg font-black uppercase tracking-tight">
-                      Săn Sale Giảm Giá Nha Anh Em
+                    <h2 className="text-base sm:text-xl font-black uppercase tracking-tight">
+                      Giờ Vàng Giảm Giá
                     </h2>
                   </div>
-                  <div className="px-3 py-1 rounded-xl bg-white text-rose-600 text-xs font-black shadow-xs">
-                    00:00 - 23:59 • Đang diễn ra
+
+                  <div className="flex items-center gap-2 text-xs font-extrabold">
+                    <Clock className="w-4 h-4 text-amber-200" />
+                    <span className="hidden sm:inline">Kết thúc sau:</span>
+                    <span className="px-2 py-1 rounded bg-white text-red-600 font-mono font-black">
+                      {countdown.h}
+                    </span>
+                    <span>:</span>
+                    <span className="px-2 py-1 rounded bg-white text-red-600 font-mono font-black">
+                      {countdown.m}
+                    </span>
+                    <span>:</span>
+                    <span className="px-2 py-1 rounded bg-white text-red-600 font-mono font-black">
+                      {countdown.s}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Tab khung giờ */}
+                <div className="grid grid-cols-3 gap-2 max-w-md text-center">
+                  <div className="rounded-lg bg-white text-red-600 py-1.5 px-2 shadow-xs">
+                    <div className="text-xs font-black">{slot1}</div>
+                    <div className="text-[10px] font-bold">Đang diễn ra</div>
+                  </div>
+                  <div className="rounded-lg bg-white/20 text-white py-1.5 px-2">
+                    <div className="text-xs font-black">{slot2}</div>
+                    <div className="text-[10px] font-semibold opacity-90">
+                      Sắp diễn ra
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-white/20 text-white py-1.5 px-2">
+                    <div className="text-xs font-black">{slot3}</div>
+                    <div className="text-[10px] font-semibold opacity-90">
+                      Sắp diễn ra
+                    </div>
                   </div>
                 </div>
 
@@ -1044,10 +1104,10 @@ export default function Index() {
                     <div
                       key={prod.id}
                       onClick={() => openProductModal(prod)}
-                      className="rounded-xl bg-white text-slate-800 overflow-hidden shadow-sm hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
+                      className="rounded-xl bg-white text-gray-900 overflow-hidden shadow-sm hover:-translate-y-1 transition-transform cursor-pointer flex flex-col justify-between"
                     >
                       <div>
-                        <div className="relative aspect-[16/10] w-full bg-slate-100 overflow-hidden">
+                        <div className="relative aspect-[16/10] w-full bg-gray-100 overflow-hidden">
                           {prod.image_url && (
                             <img
                               src={prod.image_url}
@@ -1055,17 +1115,30 @@ export default function Index() {
                               className="w-full h-full object-cover"
                             />
                           )}
-                          <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">
-                            HOT SALE
+                          <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-black">
+                            -38%
+                          </span>
+                          <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] font-bold">
+                            {getDvrCode(prod.id)}
                           </span>
                         </div>
-                        <div className="p-2.5">
+                        <div className="p-2.5 space-y-1">
                           <p className="text-xs font-extrabold line-clamp-1 uppercase">
                             {prod.name}
                           </p>
-                          <p className="text-sm font-black text-rose-600 mt-1">
-                            {formatMoney(prod.price)}
-                          </p>
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-sm font-black text-red-600 font-mono">
+                              {formatMoney(prod.price)}
+                            </span>
+                            <span className="text-[10px] text-gray-400 line-through font-mono">
+                              {formatMoney(Math.round(prod.price * 1.6))}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="px-2.5 pb-2.5">
+                        <div className="w-full py-1.5 rounded-md bg-red-600 text-white text-[11px] font-black text-center uppercase">
+                          Xem ngay
                         </div>
                       </div>
                     </div>
@@ -1075,15 +1148,15 @@ export default function Index() {
             )}
 
             {/* 5. DANH MỤC GAME & DỊCH VỤ */}
-            <section className="space-y-4">
+            <section id="danh-muc-shop" className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-orange-500 to-rose-600" />
-                  <h2 className="text-base sm:text-lg font-black uppercase tracking-tight">
-                    Danh Mục Game &amp; Dịch Vụ
+                  <span className="w-1.5 h-6 rounded-full bg-red-600" />
+                  <h2 className="text-base sm:text-xl font-black uppercase tracking-tight">
+                    Danh Mục Acc &amp; Dịch Vụ
                   </h2>
                 </div>
-                <span className="text-xs font-semibold text-slate-400">
+                <span className="text-xs font-bold text-gray-500">
                   {categories.length} danh mục
                 </span>
               </div>
@@ -1093,7 +1166,7 @@ export default function Index() {
                   {[1, 2, 3, 4].map((n) => (
                     <div
                       key={n}
-                      className="h-64 rounded-2xl bg-slate-200/70 dark:bg-slate-800 animate-pulse"
+                      className="h-64 rounded-xl bg-gray-200 dark:bg-slate-800 animate-pulse"
                     />
                   ))}
                 </div>
@@ -1112,7 +1185,6 @@ export default function Index() {
                       (sum, p) => sum + (Number(p.stock) || 0),
                       0
                     );
-
                     const soldFromCol = catProds.reduce(
                       (sum, p) => sum + (Number((p as any).sold_count) || 0),
                       0
@@ -1135,74 +1207,58 @@ export default function Index() {
                     const originalPrice =
                       Number((cheapestProd as any)?.original_price) ||
                       (price > 0 ? price * 2 : 0);
-                    const discountPercent =
-                      originalPrice > price && price > 0
-                        ? Math.round(
-                            ((originalPrice - price) / originalPrice) * 100
-                          )
-                        : 50;
 
                     return (
                       <div
                         key={cat.id}
                         onClick={() => setSelectedCategory(cat.id)}
-                        className={`group rounded-2xl border overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-orange-500/15 ${
+                        className={`group rounded-xl border overflow-hidden cursor-pointer transition-all hover:-translate-y-1 hover:shadow-md ${
                           darkMode
-                            ? "bg-slate-900 border-slate-800 hover:border-orange-500"
-                            : "bg-white border-slate-100 hover:border-orange-400 shadow-xs"
+                            ? "bg-slate-900 border-slate-800 hover:border-red-500"
+                            : "bg-white border-gray-200 hover:border-red-400"
                         }`}
                       >
-                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                          {price > 0 && (
-                            <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-gradient-to-r from-[#FF512F] to-[#F97316] px-2.5 py-0.5 text-xs font-extrabold text-white shadow-sm">
-                              -{discountPercent}%
-                            </span>
-                          )}
+                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-100 dark:bg-slate-800">
                           {cat.image_url && (
                             <img
                               src={cat.image_url}
                               alt={cat.name}
-                              className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
                           )}
                         </div>
 
-                        <div className="p-3.5 space-y-2">
-                          <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-400">
-                              <Package className="w-3.5 h-3.5" />
-                              <span>
-                                Còn {totalStock.toLocaleString("vi-VN")}
-                              </span>
-                            </span>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 dark:bg-blue-950/60 px-2.5 py-0.5 text-blue-700 dark:text-blue-400">
-                              <ShoppingCart className="w-3.5 h-3.5" />
-                              <span>
-                                Đã múc {totalSold.toLocaleString("vi-VN")}
-                              </span>
-                            </span>
-                          </div>
-
-                          <h3 className="font-extrabold text-sm sm:text-base uppercase line-clamp-2 leading-snug group-hover:text-orange-600 transition-colors">
+                        <div className="p-3.5 space-y-2.5">
+                          <h3 className="font-extrabold text-sm uppercase line-clamp-2 min-h-[2.5rem] group-hover:text-red-600 transition-colors">
                             {cat.name}
                           </h3>
 
-                          {price > 0 ? (
-                            <div className="flex items-baseline gap-2 pt-0.5">
-                              <span className="text-base font-black text-rose-600">
-                                {formatMoney(price)}
-                              </span>
-                              {originalPrice > price && (
-                                <span className="text-xs font-semibold text-slate-400 line-through">
+                          <div className="flex items-center gap-2 text-[11px] font-bold">
+                            <span className="inline-flex items-center gap-1 rounded bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 text-emerald-700 dark:text-emerald-400">
+                              <Package className="w-3 h-3" />
+                              Còn {totalStock.toLocaleString("vi-VN")}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded bg-gray-100 dark:bg-slate-800 px-2 py-0.5 text-gray-600 dark:text-slate-300">
+                              <ShoppingCart className="w-3 h-3" />
+                              Đã bán {totalSold.toLocaleString("vi-VN")}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between pt-1">
+                            <div>
+                              {originalPrice > price && price > 0 && (
+                                <p className="text-[11px] text-gray-400 line-through font-mono leading-none">
                                   {formatMoney(originalPrice)}
-                                </span>
+                                </p>
                               )}
+                              <p className="text-sm font-black text-red-600 font-mono">
+                                {price > 0 ? formatMoney(price) : "Liên hệ"}
+                              </p>
                             </div>
-                          ) : (
-                            <p className="text-xs font-medium text-slate-400 pt-0.5">
-                              Đang cập nhật giá
-                            </p>
-                          )}
+                            <span className="px-3 py-1.5 rounded-lg bg-red-600 group-hover:bg-red-700 text-white text-xs font-extrabold uppercase transition-colors">
+                              Xem ngay
+                            </span>
+                          </div>
                         </div>
                       </div>
                     );
@@ -1214,17 +1270,63 @@ export default function Index() {
         )}
       </main>
 
-      {/* =========================================================
-          HỆ THỐNG 3 MODAL NẠP TIỀN (CHỌN PHƯƠNG THỨC / THẺ / BANK)
-         ========================================================= */}
+      {/* FOOTER NỀN TỐI ĐÚNG PHONG CÁCH VIDEO */}
+      <footer className="bg-[#0f172a] text-slate-300 mt-auto">
+        <div className="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-white font-black text-base">
+              <Flame className="w-5 h-5 text-red-500 fill-red-500" />
+              <span>DICHVUROBLOX4.STORE</span>
+            </div>
+            <p className="text-slate-400 leading-relaxed">
+              Hệ thống bán tài khoản Roblox &amp; dịch vụ cày thuê Blox Fruits
+              tự động 24/7. Cam kết uy tín, bảo mật và hỗ trợ tận tình.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <h4 className="text-white font-extrabold uppercase tracking-wide">
+              Liên hệ hỗ trợ
+            </h4>
+            <p className="flex items-center gap-2">
+              <Phone className="w-3.5 h-3.5 text-red-500" />
+              <span>Hotline / Zalo: 0987672604</span>
+            </p>
+            <p className="flex items-center gap-2">
+              <Mail className="w-3.5 h-3.5 text-red-500" />
+              <span>Email: voanhkietcskh@gmail.com</span>
+            </p>
+          </div>
+          <div className="space-y-2">
+            <h4 className="text-white font-extrabold uppercase tracking-wide">
+              Liên kết nhanh
+            </h4>
+            <div className="flex flex-col gap-1.5">
+              <Link to="/lich-su-mua" className="hover:text-white">
+                Lịch sử mua hàng
+              </Link>
+              <Link to="/lich-su-nap" className="hover:text-white">
+                Lịch sử nạp thẻ
+              </Link>
+              <Link to="/quy-dinh-nap-the" className="hover:text-white">
+                Quy định nạp thẻ
+              </Link>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-slate-800 py-3 text-center text-[11px] text-slate-500">
+          © 2026 DICHVUROBLOX4.STORE — All rights reserved.
+        </div>
+      </footer>
+
+      {/* 3 MODAL NẠP TIỀN */}
       {topupModalStep !== "none" && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           {topupModalStep === "method" && (
             <div
-              className={`w-full max-w-md rounded-3xl border p-6 shadow-2xl space-y-4 ${
+              className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl space-y-4 ${
                 darkMode
                   ? "bg-slate-900 border-slate-800 text-slate-100"
-                  : "bg-white border-slate-100 text-slate-800"
+                  : "bg-white border-gray-200 text-gray-900"
               }`}
             >
               <div className="flex items-center justify-between">
@@ -1234,7 +1336,7 @@ export default function Index() {
                 <button
                   type="button"
                   onClick={() => setTopupModalStep("none")}
-                  className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1244,51 +1346,41 @@ export default function Index() {
                 <button
                   type="button"
                   onClick={() => setTopupModalStep("card")}
-                  className={`w-full p-4 rounded-2xl border flex items-center justify-between text-left transition-all cursor-pointer ${
-                    darkMode
-                      ? "bg-slate-800/60 border-slate-700 hover:border-orange-500"
-                      : "bg-slate-50 border-slate-200 hover:border-orange-400 hover:bg-orange-50/40"
-                  }`}
+                  className="w-full p-4 rounded-xl border border-gray-200 dark:border-slate-700 hover:border-red-500 flex items-center justify-between text-left transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center">
-                      <CreditCard className="w-6 h-6" />
+                    <div className="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center">
+                      <CreditCard className="w-5 h-5" />
                     </div>
                     <div>
-                      <p className="font-extrabold text-sm">
-                        Nạp thẻ cào (Card)
-                      </p>
-                      <p className="text-xs text-slate-400">
+                      <p className="font-extrabold text-sm">Nạp thẻ cào</p>
+                      <p className="text-xs text-gray-500">
                         Viettel, Vina, Mobi, Garena, Zing (Tự động 24/7)
                       </p>
                     </div>
                   </div>
-                  <ChevronRight className="w-5 h-5 text-slate-400" />
+                  <ChevronRight className="w-5 h-5 text-gray-400" />
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setTopupModalStep("bank")}
-                  className={`w-full p-4 rounded-2xl border flex items-center justify-between text-left transition-all cursor-pointer ${
-                    darkMode
-                      ? "bg-slate-800/60 border-slate-700 hover:border-blue-500"
-                      : "bg-slate-50 border-slate-200 hover:border-blue-400 hover:bg-blue-50/40"
-                  }`}
+                  className="w-full p-4 rounded-xl border border-gray-200 dark:border-slate-700 hover:border-red-500 flex items-center justify-between text-left transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center">
-                      <Building2 className="w-6 h-6" />
+                    <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center">
+                      <Building2 className="w-5 h-5" />
                     </div>
                     <div>
                       <p className="font-extrabold text-sm">
                         Ngân Hàng (Bank ATM)
                       </p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-gray-500">
                         MB Bank QR tự động • Nhận 100% giá trị
                       </p>
                     </div>
                   </div>
-                  <ChevronRight className="w-5 h-5 text-slate-400" />
+                  <ChevronRight className="w-5 h-5 text-gray-400" />
                 </button>
               </div>
             </div>
@@ -1296,10 +1388,10 @@ export default function Index() {
 
           {topupModalStep === "card" && (
             <div
-              className={`w-full max-w-md rounded-3xl border p-6 shadow-2xl space-y-4 ${
+              className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl space-y-4 ${
                 darkMode
                   ? "bg-slate-900 border-slate-800 text-slate-100"
-                  : "bg-white border-slate-100 text-slate-800"
+                  : "bg-white border-gray-200 text-gray-900"
               }`}
             >
               <div className="flex items-center justify-between">
@@ -1307,7 +1399,7 @@ export default function Index() {
                   <button
                     type="button"
                     onClick={() => setTopupModalStep("method")}
-                    className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" />
                   </button>
@@ -1318,115 +1410,89 @@ export default function Index() {
                 <button
                   type="button"
                   onClick={() => setTopupModalStep("none")}
-                  className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               <form onSubmit={handleCardDeposit} className="space-y-3">
-                <div>
-                  <label className="text-xs font-bold block mb-1.5">
-                    Chọn loại thẻ
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {CARD_TYPES.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => setSelectedCardId(c.id)}
-                        className={`py-2 px-2 rounded-xl border text-xs font-extrabold transition-all cursor-pointer ${
-                          selectedCardId === c.id
-                            ? "border-orange-500 bg-orange-50 text-orange-600 dark:bg-orange-950/40"
-                            : "border-slate-200 dark:border-slate-700"
-                        }`}
-                      >
-                        {c.name}
-                      </button>
-                    ))}
-                  </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {CARD_TYPES.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedCardId(c.id)}
+                      className={`py-2 px-2 rounded-lg border text-xs font-extrabold transition-colors cursor-pointer ${
+                        selectedCardId === c.id
+                          ? "border-red-600 bg-red-50 text-red-600"
+                          : "border-gray-200 dark:border-slate-700"
+                      }`}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
                 </div>
 
-                <div>
-                  <label className="text-xs font-bold block mb-1.5">
-                    Chọn mệnh giá (Sai mệnh giá mất thẻ)
-                  </label>
-                  <select
-                    value={cardAmount}
-                    onChange={(e) => setCardAmount(e.target.value)}
-                    className={`w-full rounded-xl border px-3 py-2.5 text-xs font-bold outline-none focus:border-orange-500 ${
-                      darkMode
-                        ? "bg-slate-800 border-slate-700"
-                        : "bg-slate-50 border-slate-200"
-                    }`}
-                  >
-                    <option value="">-- Chọn mệnh giá thẻ --</option>
-                    {CARD_AMOUNTS.map((amt) => (
-                      <option key={amt} value={amt}>
-                        {amt.toLocaleString("vi-VN")}đ (Nhận{" "}
-                        {(amt * 0.8).toLocaleString("vi-VN")}đ)
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <select
+                  value={cardAmount}
+                  onChange={(e) => setCardAmount(e.target.value)}
+                  className={`w-full rounded-lg border px-3 py-2.5 text-xs font-bold outline-none focus:border-red-500 ${
+                    darkMode
+                      ? "bg-slate-800 border-slate-700"
+                      : "bg-gray-50 border-gray-200"
+                  }`}
+                >
+                  <option value="">-- Chọn mệnh giá thẻ --</option>
+                  {CARD_AMOUNTS.map((amt) => (
+                    <option key={amt} value={amt}>
+                      {amt.toLocaleString("vi-VN")}đ (Nhận{" "}
+                      {(amt * 0.8).toLocaleString("vi-VN")}đ)
+                    </option>
+                  ))}
+                </select>
 
-                <div>
-                  <label className="text-xs font-bold block mb-1">Mã thẻ</label>
-                  <input
-                    type="text"
-                    placeholder="Nhập mã số sau lớp bạc..."
-                    value={cardPin}
-                    onChange={(e) => setCardPin(e.target.value)}
-                    className={`w-full rounded-xl border px-3 py-2.5 text-xs outline-none focus:border-orange-500 ${
-                      darkMode
-                        ? "bg-slate-800 border-slate-700"
-                        : "bg-slate-50 border-slate-200"
-                    }`}
-                  />
-                </div>
+                <input
+                  type="text"
+                  placeholder="Nhập mã thẻ (PIN)..."
+                  value={cardPin}
+                  onChange={(e) => setCardPin(e.target.value)}
+                  className={`w-full rounded-lg border px-3 py-2.5 text-xs outline-none focus:border-red-500 ${
+                    darkMode
+                      ? "bg-slate-800 border-slate-700"
+                      : "bg-gray-50 border-gray-200"
+                  }`}
+                />
 
-                <div>
-                  <label className="text-xs font-bold block mb-1">Số Seri</label>
-                  <input
-                    type="text"
-                    placeholder="Nhập số seri in trên thẻ..."
-                    value={cardSerial}
-                    onChange={(e) => setCardSerial(e.target.value)}
-                    className={`w-full rounded-xl border px-3 py-2.5 text-xs outline-none focus:border-orange-500 ${
-                      darkMode
-                        ? "bg-slate-800 border-slate-700"
-                        : "bg-slate-50 border-slate-200"
-                    }`}
-                  />
-                </div>
+                <input
+                  type="text"
+                  placeholder="Nhập số Seri thẻ..."
+                  value={cardSerial}
+                  onChange={(e) => setCardSerial(e.target.value)}
+                  className={`w-full rounded-lg border px-3 py-2.5 text-xs outline-none focus:border-red-500 ${
+                    darkMode
+                      ? "bg-slate-800 border-slate-700"
+                      : "bg-gray-50 border-gray-200"
+                  }`}
+                />
 
                 <button
                   type="submit"
                   disabled={submittingCard}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-xs font-black uppercase shadow-md hover:opacity-95 transition-opacity cursor-pointer"
+                  className="w-full py-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-black uppercase shadow-sm transition-colors cursor-pointer"
                 >
                   {submittingCard ? "Đang xử lý..." : "Nạp Thẻ Ngay"}
                 </button>
               </form>
-
-              <div className="text-center pt-1">
-                <Link
-                  to="/lich-su-nap"
-                  onClick={() => setTopupModalStep("none")}
-                  className="text-xs font-semibold text-orange-500 hover:underline"
-                >
-                  Xem danh sách nạp thẻ tại đây (click)
-                </Link>
-              </div>
             </div>
           )}
 
           {topupModalStep === "bank" && (
             <div
-              className={`w-full max-w-lg rounded-3xl border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto ${
+              className={`w-full max-w-lg rounded-2xl border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto ${
                 darkMode
                   ? "bg-slate-900 border-slate-800 text-slate-100"
-                  : "bg-white border-slate-100 text-slate-800"
+                  : "bg-white border-gray-200 text-gray-900"
               }`}
             >
               <div className="flex items-center justify-between">
@@ -1434,7 +1500,7 @@ export default function Index() {
                   <button
                     type="button"
                     onClick={() => setTopupModalStep("method")}
-                    className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" />
                   </button>
@@ -1445,35 +1511,35 @@ export default function Index() {
                 <button
                   type="button"
                   onClick={() => setTopupModalStep("none")}
-                  className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                <div className="bg-white p-3 rounded-2xl border border-slate-200 flex flex-col items-center">
+                <div className="bg-white p-3 rounded-xl border border-gray-200 flex flex-col items-center">
                   <img
                     src={sepayQrUrl}
                     alt="QR Chuyển Khoản MB Bank"
                     className="w-44 h-44 object-contain"
                   />
-                  <span className="text-[11px] font-bold text-slate-500 mt-1">
+                  <span className="text-[11px] font-bold text-gray-500 mt-1">
                     Quét mã QR bằng App Ngân Hàng
                   </span>
                 </div>
 
                 <div className="space-y-2.5 text-xs">
-                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700">
-                    <p className="text-slate-400 text-[11px]">Ngân hàng</p>
+                  <div className="p-2.5 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700">
+                    <p className="text-gray-400 text-[11px]">Ngân hàng</p>
                     <p className="font-extrabold text-blue-600">
                       {BANK_INFO.bankFullName}
                     </p>
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between">
+                  <div className="p-2.5 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 flex items-center justify-between">
                     <div>
-                      <p className="text-slate-400 text-[11px]">Số tài khoản</p>
+                      <p className="text-gray-400 text-[11px]">Số tài khoản</p>
                       <p className="font-black text-sm">
                         {BANK_INFO.accountNumber}
                       </p>
@@ -1483,7 +1549,7 @@ export default function Index() {
                       onClick={() =>
                         handleCopy(BANK_INFO.accountNumber, "Số tài khoản")
                       }
-                      className="px-2.5 py-1.5 rounded-lg bg-orange-500 text-white font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded bg-red-600 text-white font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
                     >
                       {copiedField === "Số tài khoản" ? (
                         <Check className="w-3.5 h-3.5" />
@@ -1494,19 +1560,19 @@ export default function Index() {
                     </button>
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700">
-                    <p className="text-slate-400 text-[11px]">Chủ tài khoản</p>
+                  <div className="p-2.5 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700">
+                    <p className="text-gray-400 text-[11px]">Chủ tài khoản</p>
                     <p className="font-extrabold">{BANK_INFO.accountHolder}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2">
+              <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-bold text-rose-600 uppercase">
+                  <p className="text-[11px] font-bold text-red-600 uppercase">
                     Nội dung chuyển khoản (Bắt buộc)
                   </p>
-                  <p className="text-base font-black text-rose-600 tracking-wide">
+                  <p className="text-base font-black text-red-600 font-mono">
                     {sepayContent}
                   </p>
                 </div>
@@ -1515,7 +1581,7 @@ export default function Index() {
                   onClick={() =>
                     handleCopy(sepayContent, "Nội dung chuyển khoản")
                   }
-                  className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {copiedField === "Nội dung chuyển khoản" ? (
                     <Check className="w-4 h-4" />
@@ -1526,37 +1592,34 @@ export default function Index() {
                 </button>
               </div>
 
-              <div className="rounded-2xl bg-amber-50/80 dark:bg-slate-800 p-3.5 text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
+              <div className="rounded-xl bg-amber-50 dark:bg-slate-800 p-3 text-xs space-y-1 text-gray-600 dark:text-slate-300">
                 <p className="font-extrabold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
                   <Info className="w-4 h-4" />
                   <span>Lưu ý nạp tự động:</span>
                 </p>
                 <p>
-                  • Hệ thống cộng tiền tự động sau 10 - 30 giây khi ghi đúng nội
-                  dung <b>{sepayContent}</b>.
+                  • Cộng tiền tự động sau 10 - 30 giây khi ghi đúng nội dung{" "}
+                  <b>{sepayContent}</b>.
                 </p>
-                <p>• Nạp tối thiểu 2.000đ. Chuyển sai nội dung liên hệ Admin.</p>
               </div>
             </div>
           )}
         </div>
       )}
 
-      {/* =========================================================
-          MODAL CHI TIẾT & THANH TOÁN SẢN PHẨM / DỊCH VỤ
-         ========================================================= */}
+      {/* MODAL CHI TIẾT & THANH TOÁN SẢN PHẨM */}
       {activeProduct && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div
-            className={`w-full max-w-md rounded-3xl border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto ${
+            className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto ${
               darkMode
                 ? "bg-slate-900 border-slate-800 text-slate-100"
-                : "bg-white border-slate-100 text-slate-800"
+                : "bg-white border-gray-200 text-gray-900"
             }`}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="text-[11px] font-extrabold uppercase text-orange-500">
+                <span className="text-[11px] font-extrabold uppercase text-red-600">
                   {activeProduct.category} • {getDvrCode(activeProduct.id)}
                 </span>
                 <h3 className="text-base font-black uppercase mt-0.5">
@@ -1566,45 +1629,43 @@ export default function Index() {
               <button
                 type="button"
                 onClick={() => setActiveProduct(null)}
-                className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {activeProduct.description && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 p-3 rounded-xl leading-relaxed">
+              <p className="text-xs text-gray-500 bg-gray-50 dark:bg-slate-800 p-3 rounded-lg leading-relaxed">
                 {activeProduct.description}
               </p>
             )}
 
             {purchaseResult ? (
-              <div className="space-y-3 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-                <div className="flex items-center gap-2 text-emerald-600 font-black text-sm">
+              <div className="space-y-3 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200">
+                <div className="flex items-center gap-2 text-emerald-700 font-black text-sm">
                   <CheckCircle2 className="w-5 h-5" />
                   <span>Thanh toán thành công!</span>
                 </div>
                 <p className="text-xs">
                   Mã đơn hàng:{" "}
-                  <b className="text-orange-600">{purchaseResult.order_code}</b>
+                  <b className="text-red-600">{purchaseResult.order_code}</b>
                 </p>
 
                 {purchaseResult.account_infos &&
                   purchaseResult.account_infos.length > 0 && (
                     <div className="space-y-1.5">
-                      <p className="text-xs font-bold">
-                        Thông tin tài khoản nhận được:
-                      </p>
+                      <p className="text-xs font-bold">Thông tin tài khoản:</p>
                       {purchaseResult.account_infos.map((acc, idx) => (
                         <div
                           key={idx}
-                          className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border text-xs font-mono flex items-center justify-between gap-2"
+                          className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border text-xs font-mono flex items-center justify-between gap-2"
                         >
                           <span className="break-all">{acc}</span>
                           <button
                             type="button"
                             onClick={() => handleCopy(acc, "Tài khoản")}
-                            className="shrink-0 px-2 py-1 rounded bg-orange-500 text-white text-[11px] font-bold"
+                            className="shrink-0 px-2 py-1 rounded bg-red-600 text-white text-[11px] font-bold cursor-pointer"
                           >
                             Copy
                           </button>
@@ -1613,130 +1674,95 @@ export default function Index() {
                     </div>
                   )}
 
-                {purchaseResult.is_boost && (
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Đơn cày thuê đã được ghi nhận. Bạn có thể theo dõi tiến độ
-                    trong mục Lịch sử mua hàng.
-                  </p>
-                )}
-
                 <button
                   type="button"
                   onClick={() => setActiveProduct(null)}
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer"
+                  className="w-full py-2.5 rounded-lg bg-emerald-600 text-white text-xs font-extrabold cursor-pointer"
                 >
                   Đóng
                 </button>
               </div>
             ) : (
               <form onSubmit={handlePurchase} className="space-y-3">
-                <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-slate-800">
                   <span className="text-xs font-bold">Giá bán:</span>
-                  <span className="text-lg font-black text-rose-600">
+                  <span className="text-lg font-black text-red-600 font-mono">
                     {formatMoney(activeProduct.price)}
                   </span>
                 </div>
 
                 {activeProduct.product_type === "boost" ? (
                   <>
-                    <div>
-                      <label className="text-xs font-bold block mb-1">
-                        Tài khoản Roblox
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Nhập username Roblox..."
-                        value={boostUsername}
-                        onChange={(e) => setBoostUsername(e.target.value)}
-                        className={`w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-orange-500 ${
-                          darkMode
-                            ? "bg-slate-800 border-slate-700"
-                            : "bg-slate-50 border-slate-200"
-                        }`}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-bold block mb-1">
-                        Mật khẩu Roblox
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Nhập mật khẩu Roblox..."
-                        value={boostPassword}
-                        onChange={(e) => setBoostPassword(e.target.value)}
-                        className={`w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-orange-500 ${
-                          darkMode
-                            ? "bg-slate-800 border-slate-700"
-                            : "bg-slate-50 border-slate-200"
-                        }`}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-bold block mb-1">
-                        Ghi chú cho Admin (tùy chọn)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Ví dụ: Đã tắt xác minh 2 bước..."
-                        value={boostNote}
-                        onChange={(e) => setBoostNote(e.target.value)}
-                        className={`w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-orange-500 ${
-                          darkMode
-                            ? "bg-slate-800 border-slate-700"
-                            : "bg-slate-50 border-slate-200"
-                        }`}
-                      />
-                    </div>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Tài khoản Roblox..."
+                      value={boostUsername}
+                      onChange={(e) => setBoostUsername(e.target.value)}
+                      className={`w-full rounded-lg border px-3 py-2 text-xs outline-none focus:border-red-500 ${
+                        darkMode
+                          ? "bg-slate-800 border-slate-700"
+                          : "bg-gray-50 border-gray-200"
+                      }`}
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Mật khẩu Roblox..."
+                      value={boostPassword}
+                      onChange={(e) => setBoostPassword(e.target.value)}
+                      className={`w-full rounded-lg border px-3 py-2 text-xs outline-none focus:border-red-500 ${
+                        darkMode
+                          ? "bg-slate-800 border-slate-700"
+                          : "bg-gray-50 border-gray-200"
+                      }`}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Ghi chú cho Admin (tùy chọn)"
+                      value={boostNote}
+                      onChange={(e) => setBoostNote(e.target.value)}
+                      className={`w-full rounded-lg border px-3 py-2 text-xs outline-none focus:border-red-500 ${
+                        darkMode
+                          ? "bg-slate-800 border-slate-700"
+                          : "bg-gray-50 border-gray-200"
+                      }`}
+                    />
                   </>
                 ) : (
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="text-xs font-bold block mb-1">
-                        Số lượng
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={Math.max(1, activeProduct.stock)}
-                        value={quantity}
-                        onChange={(e) =>
-                          setQuantity(Math.max(1, Number(e.target.value)))
-                        }
-                        className={`w-full rounded-xl border px-3 py-2 text-xs font-bold outline-none focus:border-orange-500 ${
-                          darkMode
-                            ? "bg-slate-800 border-slate-700"
-                            : "bg-slate-50 border-slate-200"
-                        }`}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-bold block mb-1">
-                        Mã giảm giá
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Nhập mã (nếu có)"
-                        value={discountCode}
-                        onChange={(e) => setDiscountCode(e.target.value)}
-                        className={`w-full rounded-xl border px-3 py-2 text-xs uppercase outline-none focus:border-orange-500 ${
-                          darkMode
-                            ? "bg-slate-800 border-slate-700"
-                            : "bg-slate-50 border-slate-200"
-                        }`}
-                      />
-                    </div>
+                    <input
+                      type="number"
+                      min={1}
+                      max={Math.max(1, activeProduct.stock)}
+                      value={quantity}
+                      onChange={(e) =>
+                        setQuantity(Math.max(1, Number(e.target.value)))
+                      }
+                      className={`w-full rounded-lg border px-3 py-2 text-xs font-bold outline-none focus:border-red-500 ${
+                        darkMode
+                          ? "bg-slate-800 border-slate-700"
+                          : "bg-gray-50 border-gray-200"
+                      }`}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Mã giảm giá"
+                      value={discountCode}
+                      onChange={(e) => setDiscountCode(e.target.value)}
+                      className={`w-full rounded-lg border px-3 py-2 text-xs uppercase outline-none focus:border-red-500 ${
+                        darkMode
+                          ? "bg-slate-800 border-slate-700"
+                          : "bg-gray-50 border-gray-200"
+                      }`}
+                    />
                   </div>
                 )}
 
                 <button
                   type="submit"
                   disabled={isPurchasing || activeProduct.stock <= 0}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#FF512F] to-[#F97316] text-white text-xs sm:text-sm font-black uppercase shadow-md hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
+                  className="w-full py-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-black uppercase shadow-sm transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {isPurchasing
                     ? "Đang thanh toán..."
